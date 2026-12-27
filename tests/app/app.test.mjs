@@ -12,7 +12,6 @@ mkdirSync(shots, { recursive: true });
 
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1 << 28 }).trim();
 const sh = command => adb('shell', command);
-const root = command => adb('shell', `su 0 sh -c '${command}'`);
 
 let count = 0;
 function shoot(name) {
@@ -58,6 +57,14 @@ const press = (where, text) => until(`something to press with "${text}"`, () => 
   `(e => e && (e.click(), true))([...document.querySelectorAll('button:not(:disabled), a')].find(e => (e.ariaLabel ?? e.innerText).trim().startsWith(${JSON.stringify(text)})))`));
 const fill = (where, field, value) => until(field, () => where(
   `(e => e && (e.value = ${JSON.stringify(value)}, e.dispatchEvent(new Event('change', { bubbles: true })), true))(document.querySelector(${JSON.stringify(field)}))`));
+/** Presses something that belongs to Android itself, and not to a web page. */
+function tap(text) {
+  sh('uiautomator dump /sdcard/screen.xml');
+  const box = sh('cat /sdcard/screen.xml').match(new RegExp(`text="${text}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`))?.slice(1).map(Number);
+  if (!box) return false;
+  sh(`input tap ${(box[0] + box[2]) / 2} ${(box[1] + box[3]) / 2}`);
+  return true;
+}
 const front = () => sh('dumpsys activity activities | grep -m1 -E "topResumedActivity|ResumedActivity"');
 const share = args => sh(`am start -W -n ${activity} -a android.intent.action.SEND ${args}`);
 
@@ -96,6 +103,9 @@ const steps = {
     await sees(inApp, 'Nothing answered at this address');
     await fill(inApp, 'input', SERVER);
     await press(inApp, 'Connect');
+    if (Number(sh('getprop ro.build.version.sdk')) >= 37) {
+      await until('the question about nearby devices', () => tap('Allow'));
+    }
     await sees(inApp, 'Sign in with the browser');
     shoot('sign-in');
   },
@@ -133,7 +143,7 @@ const steps = {
     adb('push', PICTURE, '/sdcard/Pictures/page.png');
     sh('content call --uri content://media --method scan_volume --arg external_primary');
     const id = await until('the picture in the gallery', () => sh('content query --uri content://media/external/images/media --projection _id').match(/_id=(\d+)/)?.[1]);
-    root(`am start -W -n ${activity} -a android.intent.action.SEND -t image/png --grant-read-uri-permission --eu android.intent.extra.STREAM content://media/external/images/media/${id}`);
+    sh(`am start -W -n ${activity} -a android.intent.action.SEND -t image/png --grant-read-uri-permission --eu android.intent.extra.STREAM content://media/external/images/media/${id}`);
     await sees(inApp, 'Check the recipe', 120);
     const log = adb('logcat', '-d', '-s', 'SonkinRecipes');
     if (!/Read \d+ lines in 1 pictures on this phone/.test(log)) throw new Error(`The phone did not read it:\n${log}`);

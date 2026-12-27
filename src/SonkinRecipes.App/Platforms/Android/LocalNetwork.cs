@@ -1,17 +1,21 @@
 using System.Net;
 using System.Net.Sockets;
+using SonkinRecipes.UI;
 
 namespace SonkinRecipes.App;
 
 /// <summary>From Android 17 an app must ask before it can reach a server in the same home.</summary>
 public static class LocalNetwork
 {
-    /// <summary>Asks if this address needs it. Without an answer or with a no, connecting fails like any other dead address.</summary>
+    public static bool NeedsPermission => OperatingSystem.IsAndroidVersionAtLeast(37);
+
+    /// <summary>Asks if this address needs it. After a no, connecting would only time out, so this says what is wrong instead.</summary>
     public static async Task AskFor(Uri server)
     {
-        if (OperatingSystem.IsAndroidVersionAtLeast(37) && await IsLocal(server.DnsSafeHost)
-            && await Permissions.CheckStatusAsync<Permission>() != PermissionStatus.Granted)
-            await MainThread.InvokeOnMainThreadAsync(Permissions.RequestAsync<Permission>);
+        if (NeedsPermission && await IsLocal(server.DnsSafeHost)
+            && await Permissions.CheckStatusAsync<Permission>() != PermissionStatus.Granted
+            && await MainThread.InvokeOnMainThreadAsync(Permissions.RequestAsync<Permission>) != PermissionStatus.Granted)
+            throw new ApiException("Android does not let the app reach a server on your own network. Allow “Nearby devices” for this app in the phone's settings.");
     }
 
     static async Task<bool> IsLocal(string host)

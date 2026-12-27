@@ -15,7 +15,11 @@
                 </label>
                 <ErrorNote Message="@_error" />
                 <div><button type="submit" class="btn pri" disabled="@_busy">@(_busy ? "Connecting…" : "Connect")</button></div>
-                <p class="note">You can also open the server on a computer, go to <b>Settings</b> and press <b>Connect a phone</b>. Then point this phone's camera at the code.</p>
+                <div class="note"><p>You can also open the server on a computer, go to <b>Settings</b> and press <b>Connect a phone</b>. Then point this phone's camera at the code.</p></div>
+                @if (LocalNetwork.NeedsPermission)
+                {
+                    <p class="sm">If your server is at home, Android asks whether the app may find nearby devices. The app only uses that to reach your server.</p>
+                }
             </form>
         </div>
     </main>
