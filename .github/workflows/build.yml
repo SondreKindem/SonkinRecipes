@@ -22,6 +22,7 @@ jobs:
   # Builds the Android app and tries it on an emulator. The file is not kept, since it is not signed with a lasting key.
   app:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

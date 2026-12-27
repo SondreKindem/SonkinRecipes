@@ -10,12 +10,12 @@ const APP = 'io.github.sondrekindem.sonkinrecipes', LOCAL = 'http://localhost:80
 const PASSWORD = 'a long password', PICTURE = new URL('../SonkinRecipes.Tests/Pictures/page.png', import.meta.url).pathname;
 mkdirSync(shots, { recursive: true });
 
-const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1 << 28 }).trim();
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1 << 28, timeout: 120000 }).trim();
 const sh = command => adb('shell', command);
 
 let count = 0;
 function shoot(name) {
-  writeFileSync(`${shots}/${String(++count).padStart(2, '0')}-${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 28 }));
+  writeFileSync(`${shots}/${String(++count).padStart(2, '0')}-${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 28, timeout: 30000 }));
 }
 
 /** Runs a script in a page that is open on the phone, found by the socket that Android opens for looking into it. */
