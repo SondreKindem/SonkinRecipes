@@ -23,9 +23,9 @@ public static partial class IngredientParser
         "oz", "ounce", "ounces", "lb", "lbs", "pound", "pounds", "pint", "pints", "quart", "quarts",
         "tsp", "teaspoon", "teaspoons", "tbsp", "tbs", "tablespoon", "tablespoons", "cup", "cups",
         "ts", "teskje", "teskjeer", "ss", "spiseskje", "spiseskjeer", "kopp", "kopper", "krm",
-        "pinch", "pinches", "handful", "handfuls", "clove", "cloves", "slice", "slices", "tin", "tins", "can", "cans",
+        "msk", "tsk", "spsk", "pinch", "pinches", "handful", "handfuls", "clove", "cloves", "slice", "slices", "tin", "tins", "can", "cans",
         "jar", "jars", "pack", "packs", "packet", "packets", "bunch", "bunches", "sprig", "sprigs", "stick", "sticks",
-        "stk", "klype", "klyper", "neve", "never", "fedd", "skive", "skiver", "boks", "bokser", "glass",
+        "stk", "klype", "klyper", "neve", "never", "håndfull", "håndfuller", "fedd", "skive", "skiver", "boks", "bokser", "glass",
         "pakke", "pakker", "pk", "pose", "poser", "bunt", "bunter", "kvist", "kvister", "beger", "dråper",
     };
 

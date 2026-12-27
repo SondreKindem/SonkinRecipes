@@ -1,0 +1,269 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using SonkinRecipes.Core;
+using SonkinRecipes.Server.Import;
+
+namespace SonkinRecipes.Tests;
+
+public sealed class ImportApiTests : IDisposable
+{
+    readonly TestServer _server = new();
+    readonly FakeWeb _web = new();
+
+    public void Dispose() => _server.Dispose();
+
+    /// <summary>Stands in for the internet and for an AI service.</summary>
+    sealed class FakeWeb : HttpMessageHandler
+    {
+        public List<(HttpRequestMessage Request, string Body)> Seen { get; } = [];
+        public Func<HttpRequestMessage, HttpResponseMessage> Answer { get; set; } = _ => new(HttpStatusCode.NotFound);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
+        {
+            var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancel);
+            lock (Seen) Seen.Add((request, body));
+            var answer = Answer(request);
+            answer.RequestMessage = request;
+            return answer;
+        }
+    }
+
+    async Task<HttpClient> Admin()
+    {
+        var server = _server.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+        {
+            s.AddSingleton(new PageFetcher(_web));
+            s.AddSingleton(new AiReader(_web));
+        }));
+        var browser = server.CreateClient(new() { AllowAutoRedirect = false });
+        (await browser.PostAsJsonAsync("/api/setup", new SetupRequest(TestServer.Code, "Sam", TestServer.Password))).EnsureSuccessStatusCode();
+        return browser;
+    }
+
+    static async Task<T> Read<T>(HttpResponseMessage response)
+    {
+        Assert.True(response.IsSuccessStatusCode, $"{response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+        return (await response.Content.ReadFromJsonAsync<T>(RecipeJson.Options))!;
+    }
+
+    static async Task<ImportDraft> Finish(HttpClient browser, HttpResponseMessage started)
+    {
+        var draft = await Read<ImportDraft>(started);
+        for (var i = 0; draft.State == ImportStates.Working && i < 600; i++)
+        {
+            await Task.Delay(50);
+            draft = (await browser.GetFromJsonAsync<ImportDraft>($"/api/imports/{draft.Id}", RecipeJson.Options))!;
+        }
+        Assert.NotEqual(ImportStates.Working, draft.State);
+        return draft;
+    }
+
+    static HttpResponseMessage Html(string text) => new(HttpStatusCode.OK) { Content = new StringContent(text, System.Text.Encoding.UTF8, "text/html") };
+
+    static byte[] Page() => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Pictures", "page.png"));
+
+    static MultipartFormDataContent Upload(params byte[][] files)
+    {
+        var form = new MultipartFormDataContent();
+        foreach (var file in files) form.Add(new ByteArrayContent(file), "pictures", "page.png");
+        return form;
+    }
+
+    [Fact]
+    public async Task A_link_becomes_a_draft_and_then_a_recipe()
+    {
+        var browser = await Admin();
+        _web.Answer = r => r.RequestUri!.AbsolutePath.EndsWith(".jpg")
+            ? new(HttpStatusCode.OK) { Content = new ByteArrayContent(Page()) } : Html(WebRecipeTests.Embedded);
+
+        var draft = await Finish(browser, await browser.PostAsJsonAsync("/api/imports/link", new LinkImport("food.example/quiche")));
+        Assert.Equal((ImportStates.Ready, "Taco & ost-quiche"), (draft.State, draft.Recipe.Title));
+        Assert.Equal("https://food.example/quiche", draft.Recipe.Source!.Url);
+        Assert.Empty((await browser.GetFromJsonAsync<List<RecipeSummary>>("/api/recipes", RecipeJson.Options))!);
+        Assert.Single((await browser.GetFromJsonAsync<List<ImportSummary>>("/api/imports", RecipeJson.Options))!);
+        // Nothing about this server or its people leaves with the request.
+        Assert.All(_web.Seen, s => Assert.DoesNotContain("sonkin", s.Request.ToString(), StringComparison.OrdinalIgnoreCase));
+
+        // Whatever the page sends as the source, the original is the server's own.
+        var changed = draft.Recipe with { Title = "Fredagsquiche", Source = new() { Url = "https://evil.example/", Warnings = ["Check the milk."] } };
+        var saved = await Read<Recipe>(await browser.PostAsJsonAsync($"/api/imports/{draft.Id}/save", changed, RecipeJson.Options));
+        Assert.Equal((draft.Id, "Fredagsquiche", "https://food.example/quiche"), (saved.Id, saved.Title, saved.Source!.Url));
+        Assert.Equal(["Check the milk."], saved.Source.Warnings);
+        Assert.NotNull(saved.Source.OriginalData);
+        Assert.NotNull(saved.Source.ImportedAt);
+
+        Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync($"/api/recipes/{saved.Id}/images/{saved.Cover()!.Id}")).StatusCode);
+        Assert.Empty((await browser.GetFromJsonAsync<List<ImportSummary>>("/api/imports", RecipeJson.Options))!);
+        Assert.Equal(HttpStatusCode.NotFound, (await browser.PostAsJsonAsync($"/api/imports/{draft.Id}/save", changed, RecipeJson.Options)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_page_that_refuses_fails_with_a_reason_and_can_be_tried_again()
+    {
+        var browser = await Admin();
+        _web.Answer = _ => new(HttpStatusCode.Forbidden);
+        var draft = await Finish(browser, await browser.PostAsJsonAsync("/api/imports/link", new LinkImport("https://food.example/quiche")));
+        Assert.Equal(ImportStates.Failed, draft.State);
+        Assert.Contains("would not let us read it", draft.Error);
+
+        _web.Answer = _ => Html(WebRecipeTests.Embedded);
+        draft = await Finish(browser, await browser.PostAsync($"/api/imports/{draft.Id}/retry", null));
+        Assert.Equal((ImportStates.Ready, null), (draft.State, draft.Error));
+    }
+
+    [Fact]
+    public async Task Addresses_inside_the_network_are_not_opened()
+    {
+        var browser = await _server.Admin();
+        var draft = await Finish(browser, await browser.PostAsJsonAsync("/api/imports/link", new LinkImport("http://127.0.0.1:1/secret")));
+        Assert.Contains("not on the public internet", draft.Error);
+        Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsJsonAsync("/api/imports/link", new LinkImport("file:///etc/passwd"))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Pasted_text_is_sorted_and_kept()
+    {
+        var browser = await Admin();
+        var draft = await Finish(browser, await browser.PostAsJsonAsync("/api/imports/text", new TextImport("Waffles\n\n3 eggs\n4 dl milk\n\n1. Whisk.\n2. Fry.")));
+        Assert.Equal("Waffles", draft.Recipe.Title);
+        Assert.Equal(2, draft.Recipe.Ingredients![0].Items.Count);
+        Assert.StartsWith("Waffles", draft.Recipe.Source!.OriginalText);
+        Assert.Empty(_web.Seen);
+    }
+
+    [Fact]
+    public async Task A_picture_is_read_without_leaving_the_server()
+    {
+        var browser = await Admin();
+        var draft = await Finish(browser, await browser.PostAsync("/api/imports/pictures", Upload(Page())));
+
+        Assert.Equal((ImportStates.Ready, "Havrepannekaker"), (draft.State, draft.Recipe.Title));
+        Assert.Equal((25m, 3m), (draft.Recipe.TotalMinutes, draft.Recipe.Servings));
+        Assert.Equal(["Røre", "Tilbehør"], draft.Recipe.Ingredients!.Select(g => g.Name));
+        var lines = draft.Recipe.Ingredients!.SelectMany(g => g.Items).ToList();
+        Assert.Equal([3m, 2.5m, 1m, 0.5m, 1m, null], lines.Select(l => l.Amount));
+        Assert.Equal(3, draft.Recipe.Steps!.Single().Items.Count);
+        Assert.Contains("tykner", draft.Recipe.Steps![0].Items[0].Text);
+        // The page number is not part of the recipe.
+        Assert.Null(draft.Recipe.Description);
+        // Each line knows where it stands in the picture.
+        Assert.Equal(6, draft.Checks.Count(c => c.Area is not null));
+        Assert.All(draft.Checks, c => Assert.InRange(c.Area!.X, 0.04, 0.1));
+        Assert.Empty(_web.Seen);
+
+        var original = Assert.Single(draft.Recipe.Images!);
+        Assert.Equal(ImageRoles.Original, original.Role);
+        Assert.Equal("image/jpeg", (await browser.GetAsync($"/api/imports/{draft.Id}/images/{original.Id}")).Content.Headers.ContentType!.MediaType);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await browser.DeleteAsync($"/api/imports/{draft.Id}")).StatusCode);
+        Assert.Empty(Directory.GetFiles(_server.DataPath, "*.jpg", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public async Task With_reading_turned_off_a_picture_is_only_kept()
+    {
+        var browser = await Admin();
+        (await browser.PutAsJsonAsync("/api/settings/reading", new ReadingSettings { Mode = ReadingModes.Off })).EnsureSuccessStatusCode();
+        var draft = await Finish(browser, await browser.PostAsync("/api/imports/pictures", Upload(Page())));
+        Assert.Equal((ImportStates.Ready, ""), (draft.State, draft.Recipe.Title));
+        Assert.NotNull(draft.Notice);
+        Assert.Single(draft.Recipe.Images!);
+        Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsJsonAsync($"/api/imports/{draft.Id}/save", draft.Recipe, RecipeJson.Options)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Files_that_are_not_pictures_are_refused()
+    {
+        var browser = await Admin();
+        Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsync("/api/imports/pictures", Upload("hello"u8.ToArray()))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsync("/api/imports/pictures", Upload([0xFF, 0xD8, 0xFF, 1, 2, 3]))).StatusCode);
+    }
+
+    static HttpResponseMessage Chat(string content) => new(HttpStatusCode.OK)
+    {
+        Content = JsonContent.Create(new JsonObject { ["choices"] = new JsonArray(new JsonObject { ["message"] = new JsonObject { ["content"] = content } }) }),
+    };
+
+    [Fact]
+    public async Task An_AI_model_is_checked_against_the_picture()
+    {
+        var browser = await Admin();
+        (await browser.PutAsJsonAsync("/api/settings/reading", new ReadingSettings
+        {
+            Mode = ReadingModes.LocalAi, AiAddress = "http://ollama:11434/v1/", AiModel = "some-model", AiKey = "secret-key",
+        })).EnsureSuccessStatusCode();
+        _web.Answer = _ => Chat("""
+            Here you go:
+            ```json
+            {"title": "Havrepannekaker", "servings": 3, "ingredients": [{"name": "RØRE", "lines": ["3 egg", "3 ½ dl havregryn", "2 kg gulrøtter"]}], "steps": ["Stek."], "unsure": []}
+            ```
+            """);
+
+        var draft = await Finish(browser, await browser.PostAsync("/api/imports/pictures", Upload(Page())));
+        Assert.Equal(3.5m, draft.Recipe.Ingredients![0].Items[1].Amount);
+        string? Message(int item) => draft.Checks.FirstOrDefault(c => c.Item == item)?.Message;
+        Assert.Null(Message(0));
+        Assert.Contains("more than one way", Message(1));
+        Assert.Contains("not found in the picture", Message(2));
+
+        var (request, body) = Assert.Single(_web.Seen);
+        Assert.Equal("http://ollama:11434/v1/chat/completions", request.RequestUri!.AbsoluteUri);
+        Assert.Equal("Bearer secret-key", request.Headers.Authorization!.ToString());
+        Assert.Contains("data:image/jpeg;base64,", body);
+    }
+
+    [Fact]
+    public async Task When_the_AI_model_is_down_the_light_reader_steps_in()
+    {
+        var browser = await Admin();
+        (await browser.PutAsJsonAsync("/api/settings/reading", new ReadingSettings { Mode = ReadingModes.LocalAi, AiAddress = "http://ollama/v1", AiModel = "m" })).EnsureSuccessStatusCode();
+        _web.Answer = _ => new(HttpStatusCode.InternalServerError);
+        var draft = await Finish(browser, await browser.PostAsync("/api/imports/pictures", Upload(Page())));
+        Assert.Equal("Havrepannekaker", draft.Recipe.Title);
+        Assert.Contains("light text recognition was used", draft.Notice);
+    }
+
+    [Fact]
+    public async Task The_AI_key_is_never_shown_and_never_follows_to_another_address()
+    {
+        var browser = await Admin();
+        var settings = new ReadingSettings { Mode = ReadingModes.HostedAi, AiAddress = "https://ai.example/v1", AiModel = "m", AiKey = "secret-key" };
+        var shown = await Read<ReadingSettings>(await browser.PutAsJsonAsync("/api/settings/reading", settings));
+        Assert.Equal((null, true), (shown.AiKey, shown.HasAiKey));
+        Assert.DoesNotContain("secret-key", await browser.GetStringAsync("/api/settings/reading"));
+        Assert.Equal(ReadingModes.HostedAi, (await browser.GetFromJsonAsync<ReadingInfo>("/api/imports/reading", RecipeJson.Options))!.Mode);
+
+        _web.Answer = _ => Chat("250 g smør");
+        Assert.True((await Read<AiTestResult>(await browser.PostAsJsonAsync("/api/settings/reading/test", settings with { AiKey = null }))).Works);
+        Assert.NotNull(_web.Seen[^1].Request.Headers.Authorization);
+        await browser.PostAsJsonAsync("/api/settings/reading/test", settings with { AiKey = null, AiAddress = "https://other.example/v1" });
+        Assert.Null(_web.Seen[^1].Request.Headers.Authorization);
+    }
+
+    [Fact]
+    public async Task Imports_need_a_signed_in_person()
+    {
+        var stranger = _server.Browser();
+        foreach (var address in new[] { "/api/imports", "/api/imports/reading", "/api/settings/reading" })
+            Assert.Equal(HttpStatusCode.Unauthorized, (await stranger.GetAsync(address)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await stranger.PostAsJsonAsync("/api/imports/link", new LinkImport("https://food.example"))).StatusCode);
+    }
+
+    [Fact]
+    public async Task An_unfinished_import_is_picked_up_again_after_a_restart()
+    {
+        var browser = await Admin();
+        var release = new TaskCompletionSource();
+        _web.Answer = _ => { release.Task.Wait(); return new(HttpStatusCode.NotFound); };
+        var started = await Read<ImportDraft>(await browser.PostAsJsonAsync("/api/imports/link", new LinkImport("https://food.example/quiche")));
+
+        var again = await _server.Admin();
+        // The second server has no fake internet, so the import ends, one way or the other.
+        var draft = await Finish(again, await again.GetAsync($"/api/imports/{started.Id}"));
+        Assert.Equal(ImportStates.Failed, draft.State);
+        release.SetResult();
+    }
+}

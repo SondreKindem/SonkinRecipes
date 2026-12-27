@@ -12,4 +12,7 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="Pictures/*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

@@ -6,6 +6,7 @@ using SonkinRecipes.Server.Api;
 using SonkinRecipes.Server.Auth;
 using SonkinRecipes.Server.Components;
 using SonkinRecipes.Server.Data;
+using SonkinRecipes.Server.Import;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,6 +18,7 @@ builder.Services.AddDataProtection().SetApplicationName("SonkinRecipes").Persist
 builder.Services.AddSingleton<ImageStore>();
 builder.Services.AddScoped<RecipeStore>();
 builder.Services.AddSignIn();
+builder.Services.AddImports();
 builder.Services.ConfigureHttpJsonOptions(options => RecipeJson.Configure(options.SerializerOptions));
 builder.Services.AddRateLimiter(options =>
 {
@@ -65,6 +67,7 @@ app.MapGet("/healthz", () => "ok");
 app.MapSession();
 app.MapSettings();
 app.MapRecipes();
+app.MapImports();
 app.MapGroup("/api").MapFallback(() => Results.NotFound());
 app.MapRazorComponents<App>()
     .AddInteractiveWebAssemblyRenderMode()

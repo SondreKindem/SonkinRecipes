@@ -27,9 +27,10 @@ public sealed class RecipeStore(AppDb db, ImageStore images, TimeProvider time)
         return row is null ? null : Read(row.Json);
     }
 
-    public async Task<Recipe> Add(Recipe recipe, CancellationToken cancel)
+    /// <param name="id">The id of the import it comes from, whose pictures are already stored under it.</param>
+    public async Task<Recipe> Add(Recipe recipe, CancellationToken cancel, string? id = null)
     {
-        recipe.Id = Guid.CreateVersion7().ToString("n");
+        recipe.Id = id ?? Guid.CreateVersion7().ToString("n");
         recipe.CreatedAt = recipe.UpdatedAt = Now();
         recipe.Source ??= new RecipeSource { Kind = SourceKinds.Manual };
         db.Recipes.Add(new RecipeRow

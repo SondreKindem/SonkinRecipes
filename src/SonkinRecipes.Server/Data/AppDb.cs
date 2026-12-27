@@ -5,6 +5,7 @@ namespace SonkinRecipes.Server.Data;
 public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
 {
     public DbSet<RecipeRow> Recipes => Set<RecipeRow>();
+    public DbSet<ImportRow> Imports => Set<ImportRow>();
     public DbSet<UserRow> Users => Set<UserRow>();
     public DbSet<SettingRow> Settings => Set<SettingRow>();
 
@@ -37,6 +38,15 @@ public sealed class RecipeRow
     /// <summary>Lower-case text of everything worth searching. SQLite itself only ignores case for a to z.</summary>
     public required string SearchText { get; set; }
     public DateTime UpdatedAt { get; set; }
+}
+
+/// <summary>An import that nobody has saved as a recipe yet, stored whole as JSON like recipes are.</summary>
+public sealed class ImportRow
+{
+    public required string Id { get; set; }
+    public required string State { get; set; }
+    public required string Json { get; set; }
+    public DateTime CreatedAt { get; set; }
 }
 
 public sealed class UserRow

@@ -3,13 +3,21 @@
   <PropertyGroup>
     <!-- Brings in blazor.web.js even when packages are restored before the .razor files are there, as in the Dockerfile. -->
     <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
+    <None Update="Models/*.onnx;Models/*.txt;Models/*.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AngleSharp" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <!-- Its build files would copy larger models than the ones in the Models folder. -->
+    <PackageReference Include="RapidOcrNet" ExcludeAssets="build;buildTransitive" />
     <ProjectReference Include="../SonkinRecipes.Web/SonkinRecipes.Web.csproj" />
   </ItemGroup>
 
