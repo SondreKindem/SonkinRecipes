@@ -8,6 +8,26 @@ public class RecipeTextTests
     static List<string> Steps(Recipe r) => (r.Steps ?? []).SelectMany(g => g.Items).Select(s => s.Text).ToList();
 
     [Fact]
+    public void Markdown_headings_name_the_title_and_the_parts()
+    {
+        var recipe = RecipeText.Read("""
+            Time: 20 minutes
+            # MAISPLETTER med tilbehør
+
+            ## Pletter
+            - 2 gulrøtter
+            - 1 ts salt
+
+            ## Tilbehør
+            - 1 frisk salat
+            - og presset lime
+            """).Recipe;
+        Assert.Equal("Maispletter med tilbehør", recipe.Title);
+        Assert.Equal(["Pletter", "Tilbehør"], recipe.Ingredients!.Select(g => g.Name));
+        Assert.Equal(["2 gulrøtter", "1 ts salt", "1 frisk salat og presset lime"], Lines(recipe));
+    }
+
+    [Fact]
     public void Text_with_headings_is_sorted()
     {
         var recipe = RecipeText.Read("""

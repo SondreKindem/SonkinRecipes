@@ -1,3 +1,4 @@
+@implements IDisposable
 @inject RecipeApi Api
 
 @if (_settings is { } s)
@@ -16,6 +17,45 @@
                 </label>
             }
         </fieldset>
+        @if (s.Mode == ReadingModes.BuiltInAi && _models is { } models)
+        {
+            @if (!models.CanRun)
+            {
+                <p class="note">This server does not have llama.cpp, which runs the model. The Docker image has it. Otherwise, install it and start this server again.</p>
+            }
+            <fieldset class="options" aria-label="Size of the model">
+                @foreach (var model in models.Models)
+                {
+                    <div class="stack">
+                        <label class="option">
+                            <input type="radio" name="model" checked="@(s.BuiltInModel == model.Id)" @onchange="() => s.BuiltInModel = model.Id" />
+                            <span>@model.Name<span class="sm">@DetailsOf(model) It downloads @InGb(model.Size) and needs about @model.MemoryGb GB of free memory while it reads.</span></span>
+                        </label>
+                        @if (model.State == ModelStates.Downloading)
+                        {
+                            <div class="work">
+                                <progress max="@model.Size" value="@model.Downloaded" aria-label="Downloading the model"></progress>
+                                <div class="row">
+                                    <span class="sm">Downloading, @InGb(model.Downloaded) of @InGb(model.Size). You can leave this page.</span>
+                                    <button type="button" class="btn" @onclick="() => RemoveModel(model)">Stop</button>
+                                </div>
+                            </div>
+                        }
+                        else if (model.State == ModelStates.Ready)
+                        {
+                            <div class="row">
+                                <span class="sm">Downloaded</span>
+                                <button type="button" class="btn" @onclick="() => RemoveModel(model)">Delete it</button>
+                            </div>
+                        }
+                        <ErrorNote Message="@model.Error" />
+                    </div>
+                }
+            </fieldset>
+            <p class="note">@(models.Models.FirstOrDefault(m => m.Id == s.BuiltInModel) is { } wanted && wanted.MemoryGb > models.MemoryGb
+                ? $"This server only has {models.MemoryGb} GB of memory, so this model will probably not work here."
+                : $"This server has {models.MemoryGb} GB of memory in total. One picture takes about a minute on an ordinary computer, and longer on a small one such as a Raspberry Pi.")</p>
+        }
         @if (ReadingModes.UsesAi(s.Mode))
         {
             <p class="note">The model must be able to see pictures. The service must offer an OpenAI-style API, as Ollama, llama.cpp and most online services do. It also helps with web pages and texts that have no clear ingredient list.</p>
@@ -35,10 +75,10 @@
         </label>
         <ErrorNote Message="@_error" />
         <div class="row">
-            <button type="submit" class="btn pri" disabled="@_busy">Save reading settings</button>
-            @if (ReadingModes.UsesAi(s.Mode))
+            <button type="submit" class="btn pri" disabled="@_busy">@(s.Mode == ReadingModes.BuiltInAi && Chosen is { State: ModelStates.Absent } ? "Save and download" : "Save reading settings")</button>
+            @if (ReadingModes.UsesAi(s.Mode) || (s.Mode == ReadingModes.BuiltInAi && Chosen?.State == ModelStates.Ready))
             {
-                <button type="button" class="btn" disabled="@_busy" @onclick="Test">Test the AI service</button>
+                <button type="button" class="btn" disabled="@_busy" @onclick="Test">@(s.Mode == ReadingModes.BuiltInAi ? "Test the model" : "Test the AI service")</button>
             }
             @if (_message is not null)
             {
@@ -56,16 +96,57 @@ else
     static readonly (string Mode, string Name, string Details)[] Choices =
     [
         (ReadingModes.Text, "Text recognition", "Reads printed text in a few seconds, also on a small server. Pictures stay on it."),
-        (ReadingModes.LocalAi, "AI model on your own machine", "Better at handwriting and busy pages. Needs a strong machine or some patience. Pictures stay with you."),
+        (ReadingModes.BuiltInAi, "AI model inside this server", "Reads photos of books much better, and is slower. The server downloads the model for you. Pictures stay on it."),
+        (ReadingModes.LocalAi, "AI service of your own", "For a stronger machine that runs Ollama or similar. Pictures stay with you."),
         (ReadingModes.HostedAi, "AI service online", "Easy on your server. Pictures are sent to the service you choose."),
         (ReadingModes.Off, "Off", "Your server only keeps pictures with the recipe. You fill it in yourself, unless the device can read them."),
     ];
 
+    readonly CancellationTokenSource _gone = new();
     ReadingSettings? _settings;
+    BuiltInModelList? _models;
     string? _error, _message;
-    bool _busy;
+    bool _busy, _watching;
 
-    protected override Task OnInitializedAsync() => Try(async () => _settings = await Api.GetReadingSettings());
+    BuiltInModelInfo? Chosen => _models?.Models.FirstOrDefault(m => m.Id == _settings?.BuiltInModel);
+
+    static string DetailsOf(BuiltInModelInfo model) => model.Id == "large" ? "A little more exact, and about four times slower. For strong machines." : "The best choice for most servers.";
+
+    static string InGb(long bytes) => bytes < 1_000_000_000 ? $"{bytes / 1_000_000} MB" : $"{bytes / 1e9:0.0} GB";
+
+    protected override Task OnInitializedAsync() => Try(async () =>
+    {
+        _models = await Api.GetBuiltInModels();
+        _settings = await Api.GetReadingSettings();
+        _ = Watch();
+    });
+
+    /// <summary>Follows a download for as long as there is one.</summary>
+    async Task Watch()
+    {
+        if (_watching) return;
+        _watching = true;
+        try
+        {
+            while (_models!.Models.Any(m => m.State == ModelStates.Downloading))
+            {
+                await Task.Delay(1000, _gone.Token);
+                _models = await Api.GetBuiltInModels();
+                StateHasChanged();
+            }
+        }
+        catch (Exception e) when (e is OperationCanceledException or ApiException)
+        {
+            // The download itself goes on without this page.
+        }
+        _watching = false;
+    }
+
+    Task RemoveModel(BuiltInModelInfo model) => Try(async () =>
+    {
+        await Api.RemoveBuiltInModel(model.Id);
+        _models = await Api.GetBuiltInModels();
+    });
 
     void Choose(string mode)
     {
@@ -76,7 +157,9 @@ else
     Task Save() => Try(async () =>
     {
         _settings = await Api.SaveReadingSettings(_settings!);
-        _message = "Saved";
+        _models = await Api.GetBuiltInModels();
+        _message = Chosen is { State: ModelStates.Downloading } && _settings.Mode == ReadingModes.BuiltInAi ? "Saved. Until the model is here, the text recognition is used." : "Saved";
+        _ = Watch();
     });
 
     Task Test() => Try(async () =>
@@ -101,5 +184,11 @@ else
             (_error, _message) = (e.Message, null);
         }
         _busy = false;
+    }
+
+    public void Dispose()
+    {
+        _gone.Cancel();
+        _gone.Dispose();
     }
 }

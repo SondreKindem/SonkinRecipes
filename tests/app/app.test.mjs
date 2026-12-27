@@ -164,6 +164,9 @@ const steps = {
     const picture = `content://media/external/images/media/${id}`;
     // An app that shares a picture lets this one read it. This command only does that for the address in -d.
     sh(`am start -W -n ${activity} -a android.intent.action.SEND -d ${picture} -t image/png --grant-read-uri-permission --eu android.intent.extra.STREAM ${picture}`);
+    await until('the picture to cut', () => inApp(`document.querySelector('.cut img')?.naturalWidth > 100`), 120);
+    shoot('cut');
+    await press(inApp, 'Read this');
     await sees(inApp, 'Check the recipe', 120);
     const log = adb('logcat', '-d', '-s', 'SonkinRecipes');
     if (!/Read \d+ lines in 1 pictures on this phone/.test(log)) throw new Error(`The phone did not read it:\n${log}`);
@@ -202,8 +205,13 @@ for (const [name, step] of Object.entries(steps)) {
     failed++;
     console.log(`✗ ${name}\n  ${e.message}`);
     try { shoot('failed'); } catch { /* The phone itself may be gone. */ }
+    try { console.log(`  The app shows: ${JSON.stringify((await inApp('location.pathname + document.body.innerText + [...document.images].map(i => `${i.currentSrc.slice(0, 80)} ${i.naturalWidth}`).join()')).slice(0, 1500))}`); } catch (gone) { console.log(`  ${gone.message}`); }
   }
 }
 writeFileSync(`${shots}/log.txt`, adb('logcat', '-d'));
-if (failed) console.log(adb('logcat', '-d', '-s', 'SonkinRecipes', 'AndroidRuntime:E', 'chromium', 'DOTNET').split('\n').slice(-60).join('\n'));
+if (failed) {
+  console.log(adb('logcat', '-d', '-s', 'SonkinRecipes', 'AndroidRuntime:E', 'chromium', 'DOTNET').split('\n').filter(l => !/child_process|Child process|conscrypt|okhttp/.test(l)).slice(-60).join('\n'));
+  // Why the app is gone, if it is: a crash in native code, or Android taking back its memory.
+  console.log(adb('logcat', '-d', '-b', 'all', '-s', 'DEBUG', 'libc:F', 'lowmemorykiller', 'ActivityManager', 'am_kill', 'am_proc_died', 'am_crash').split('\n').filter(l => /DEBUG|libc|lowmem/.test(l) || l.includes(APP)).slice(-80).join('\n'));
+}
 process.exit(failed ? 1 : 0);

@@ -48,6 +48,10 @@ public static partial class RecipeText
     [GeneratedRegex(@"^\s*(?:[-–—*•·▢☐□▪●]\s+|[•▢☐□▪●])")]
     private static partial Regex Bullet();
 
+    /// <summary>No ingredient starts like this, so the line goes on from the one above.</summary>
+    [GeneratedRegex(@"^(?:og|eller|and|or)\s", RegexOptions.IgnoreCase)]
+    private static partial Regex GoesOn();
+
     const int MaxTitle = 100, MaxIngredient = 90;
 
     /// <summary>Splits text into blocks at empty lines.</summary>
@@ -119,6 +123,13 @@ public static partial class RecipeText
             }
         }
 
+        // Text with Markdown headings says itself which line is the title.
+        if (all.FirstOrDefault(l => l.Text.StartsWith("# ")) is { } top && !IsHeading(top.Text))
+        {
+            used.Add(top);
+            return (Cut(Calm(top.Text.Trim('#', '*', ' ').TrimEnd(':'))), used);
+        }
+
         var first = all[0];
         if (first.Text.Length > MaxTitle || first.Text.EndsWith('.') || IsHeading(first.Text) || LooksLikeIngredient(first.Text)) return ("", used);
         used.Add(first);
@@ -143,7 +154,7 @@ public static partial class RecipeText
 
     static bool LooksLikeGroupName(string text) =>
         text.Length <= 45 && text.Any(char.IsLetter) && !LooksLikeIngredient(text)
-        && (text.EndsWith(':') || (text.Count(char.IsLetter) >= 4 && text == text.ToUpperInvariant()) || (text.StartsWith("**") && text.EndsWith("**")));
+        && (text.EndsWith(':') || text.StartsWith('#') || (text.Count(char.IsLetter) >= 4 && text == text.ToUpperInvariant()) || (text.StartsWith("**") && text.EndsWith("**")));
 
     static string GroupName(string text) => Calm(text.Trim('*', '#', ' ').TrimEnd(':', ' '));
 
@@ -246,8 +257,9 @@ public static partial class RecipeText
                         if (Ingredients.Count == 0) Ingredients.Add((null, []));
                         var items = Ingredients[^1].Lines;
                         // A line that starts further in goes on from the one above.
-                        if (line.Height > 0 && i > 0 && items.Count > 0 && line.X > left + line.Height * .6 && !LooksLikeIngredient(text))
-                            items[^1] = items[^1] with { Text = Continue(items[^1].Text, text), Area = line.Area is null ? items[^1].Area : items[^1].Area?.Join(line.Area) };
+                        if (i > 0 && items.Count > 0 && !LooksLikeIngredient(text)
+                            && ((line.Height > 0 && line.X > left + line.Height * .6) || GoesOn().IsMatch(WithoutBullet(text))))
+                            items[^1] = items[^1] with { Text = Continue(items[^1].Text, WithoutBullet(text)), Area = line.Area is null ? items[^1].Area : items[^1].Area?.Join(line.Area) };
                         else items.Add(line with { Text = WithoutBullet(text) });
                         break;
                     case Place.Steps:

@@ -185,6 +185,17 @@ details > .form { padding-top: 10px; }
 .crop { position: relative; justify-self: start; max-width: 100%; overflow: hidden; border-radius: 8px; line-height: 0; cursor: crosshair; touch-action: none; user-select: none; }
 .crop img { max-width: 100%; max-height: 70dvh; }
 .crop span { position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 9999px #14204a80; pointer-events: none; }
+/* Phones go back when a finger is dragged in from the edge of the screen, so the corners stay away from it. */
+.cut { position: relative; justify-self: center; max-width: min(100%, 100vw - 72px); margin: 6px; clip-path: inset(-6px); line-height: 0; cursor: move; touch-action: none; user-select: none; }
+.cut[hidden] { display: none; }
+.cut img { max-width: 100%; max-height: 54dvh; }
+.cut span { position: absolute; border: 2px solid var(--blue); pointer-events: none; }
+.cut span::before { content: ""; position: absolute; inset: 0; box-shadow: 0 0 0 9999px #14204a99; }
+.cut i { position: absolute; width: 22px; height: 22px; border: solid var(--butter); border-width: 5px 0 0 5px; }
+.cut i:nth-child(1) { left: -5px; top: -5px; }
+.cut i:nth-child(2) { right: -5px; top: -5px; rotate: 90deg; }
+.cut i:nth-child(3) { right: -5px; bottom: -5px; rotate: 180deg; }
+.cut i:nth-child(4) { left: -5px; bottom: -5px; rotate: 270deg; }
 .options { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; }
 .app .option { grid-template-columns: 24px 1fr; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; font-size: 16px; cursor: pointer; }
 .app .option:has(:checked) { border-color: var(--blue); background: var(--tint); }

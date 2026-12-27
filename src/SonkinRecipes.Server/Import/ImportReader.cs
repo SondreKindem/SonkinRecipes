@@ -5,10 +5,14 @@ using SonkinRecipes.Server.Data;
 namespace SonkinRecipes.Server.Import;
 
 /// <summary>Turns a link, a text or pictures into a recipe to check.</summary>
-public sealed class ImportReader(PageFetcher pages, IPictureReader reader, AiReader ai, ReadingSettingsStore settings, ImportStore store, ImageStore images, ILogger<ImportReader> logger)
+public sealed class ImportReader(PageFetcher pages, IPictureReader reader, AiReader ai, BuiltInModels models, IModelRunner runner, ReadingSettingsStore settings, ImportStore store, ImageStore images, ILogger<ImportReader> logger)
 {
     const string NoText = "No text was found in the picture. Try one that is sharper or closer, or fill in the recipe yourself.";
+    const string NoList = "No ingredient list was recognized, so the text is in the description.";
     const string AiFailed = "The AI model could not read this, so the light text recognition was used. ";
+
+    /// <summary>Small print needs the pixels, but more than this only takes longer.</summary>
+    const int ModelSide = 2100;
 
     readonly SemaphoreSlim _heavy = new(1);
 
@@ -61,7 +65,7 @@ public sealed class ImportReader(PageFetcher pages, IPictureReader reader, AiRea
             recipe = read.Recipe;
             draft.Checks = read.Checks;
         }
-        else if (!recipe.HasStructure()) draft.Notice = "No ingredient list was recognized, so the text is in the description.";
+        else if (!recipe.HasStructure()) draft.Notice = NoList;
         Take(draft, recipe, source);
     }
 
@@ -87,9 +91,11 @@ public sealed class ImportReader(PageFetcher pages, IPictureReader reader, AiRea
         source.OriginalText = seen.Count == 0 ? null : string.Join("\n\n", blocks.Select(b => string.Join('\n', b.Lines.Select(l => l.Text))));
 
         var found = RecipeText.Read(blocks);
-        if (ReadingModes.UsesAi(mode))
+        if (mode == ReadingModes.BuiltInAi && BuiltInModel.Find(settings.Current.BuiltInModel) is { } model && !models.IsReady(model))
+            draft.Notice = "The AI model has not been downloaded yet, so the light text recognition was used. ";
+        else if (ReadingModes.UsesAi(mode) || mode == ReadingModes.BuiltInAi)
         {
-            if (await TryAi(null, pictures, cancel) is { } read)
+            if (await (mode == ReadingModes.BuiltInAi ? TryBuiltIn(pictures, cancel) : TryAi(null, pictures, cancel)) is { } read)
             {
                 draft.Checks = PictureChecks.Compare(read.Recipe, read.Unsure, seen);
                 if (PictureChecks.MissesMost(read.Recipe, draft.Checks, found))
@@ -98,6 +104,8 @@ public sealed class ImportReader(PageFetcher pages, IPictureReader reader, AiRea
                     draft.Checks = PictureChecks.Of(found);
                     draft.Notice = "The AI model skipped much of the ingredient list, so the list comes from the light text recognition.";
                 }
+                else if (!read.Recipe.HasStructure()) draft.Notice = NoList;
+                source.OriginalText = read.Text ?? source.OriginalText;
                 Take(draft, read.Recipe, source);
                 return;
             }
@@ -107,7 +115,7 @@ public sealed class ImportReader(PageFetcher pages, IPictureReader reader, AiRea
         Take(draft, found.Recipe, source);
         draft.Checks = PictureChecks.Of(found);
         if (seen.Count == 0) draft.Notice += NoText;
-        else if (!found.Recipe.HasStructure()) draft.Notice += "No ingredient list was recognized, so the text is in the description.";
+        else if (!found.Recipe.HasStructure()) draft.Notice += NoList;
     }
 
     async Task<List<SeenPicture>> ReadHere(List<byte[]> pictures, CancellationToken cancel)
@@ -138,6 +146,55 @@ public sealed class ImportReader(PageFetcher pages, IPictureReader reader, AiRea
         {
             logger.LogWarning(e, "The AI model could not read an import: {Reason}", e.Message);
             return null;
+        }
+        finally
+        {
+            _heavy.Release();
+        }
+    }
+
+    /// <summary>The same with the model inside this server. It only copies text, and the text is sorted like any other.</summary>
+    async Task<AiReader.Answer?> TryBuiltIn(List<byte[]> pictures, CancellationToken cancel)
+    {
+        await _heavy.WaitAsync(cancel);
+        try
+        {
+            var text = await CopyText(settings.Current, pictures, cancel);
+            return text == "" ? null : new(RecipeText.Read(text).Recipe, [], [], text);
+        }
+        catch (ImportException e)
+        {
+            logger.LogWarning(e, "The built-in AI model could not read an import: {Reason}", e.Message);
+            return null;
+        }
+        finally
+        {
+            _heavy.Release();
+        }
+    }
+
+    async Task<string> CopyText(ReadingSettings chosen, List<byte[]> pictures, CancellationToken cancel)
+    {
+        var model = BuiltInModel.Find(chosen.BuiltInModel);
+        if (model is null || !models.IsReady(model)) throw new ImportException("The model has not been downloaded yet.");
+        List<string> pages = [];
+        foreach (var picture in pictures)
+            pages.Add(CopiedText.Clean(await runner.Copy(models.PathOf(model.Text), models.PathOf(model.Vision), Pictures.Jpeg(picture, ModelSide), cancel)));
+        return NorwegianLetters.RestoreText(string.Join("\n\n", pages));
+    }
+
+    /// <summary>Lets the built-in model read a small picture.</summary>
+    public async Task<AiTestResult> TestBuiltIn(ReadingSettings chosen, CancellationToken cancel)
+    {
+        await _heavy.WaitAsync(cancel);
+        try
+        {
+            var text = await CopyText(chosen, [await File.ReadAllBytesAsync(AiReader.TestPicture, cancel)], cancel);
+            return text.Contains("250", StringComparison.Ordinal) ? new(true, "It works. The model read the test picture.") : new(false, "The model runs, but it could not read the test picture.");
+        }
+        catch (ImportException e)
+        {
+            return new(false, e.Message);
         }
         finally
         {

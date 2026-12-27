@@ -1,0 +1,96 @@
+@* Lets people cut pages and photos down to the recipe before anything is read. Doing nothing keeps the whole picture. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject ILogger<PictureCutter> Logger
+
+<section class="stack">
+    <h2>What should be read?</h2>
+    <p>Drag the corners so only the recipe is inside.</p>
+    @if (Pictures.Count > 1)
+    {
+        <div class="row">
+            @for (var i = 0; i < Pictures.Count; i++)
+            {
+                var at = i;
+                <button type="button" class="chip" aria-pressed="@(at == _shown ? "true" : "false")" @onclick="() => _shown = at">Picture @(at + 1)</button>
+            }
+        </div>
+    }
+    @for (var i = 0; i < Pictures.Count; i++)
+    {
+        var at = i;
+        <div class="cut" hidden="@(at != _shown)" @key="Pictures[at]" @ref="_areas[at]"><img alt="Picture @(at + 1)" draggable="false" /><span><i></i><i></i><i></i><i></i></span></div>
+    }
+    <div class="row">
+        <button type="button" class="btn pri" disabled="@Busy" @onclick="Done">@(Pictures.Count == 1 ? "Read this" : $"Read all {Pictures.Count} pictures")</button>
+        <button type="button" class="btn" disabled="@Busy" @onclick="OnCancel">Cancel</button>
+    </div>
+</section>
+
+@code {
+    /// <summary>JPEG files.</summary>
+    [Parameter, EditorRequired] public required IReadOnlyList<byte[]> Pictures { get; set; }
+    [Parameter] public int LongestSide { get; set; } = 2600;
+    [Parameter] public bool Busy { get; set; }
+    [Parameter] public EventCallback<List<byte[]>> OnDone { get; set; }
+    [Parameter] public EventCallback OnCancel { get; set; }
+
+    ElementReference[] _areas = [];
+    IReadOnlyList<byte[]>? _laidOut, _started;
+    IJSObjectReference? _module;
+    int _shown;
+
+    protected override void OnParametersSet()
+    {
+        // The page around this can render again at any time, and the elements are only handed over once.
+        if (ReferenceEquals(_laidOut, Pictures)) return;
+        _laidOut = Pictures;
+        _areas = new ElementReference[Pictures.Count];
+        _shown = 0;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (ReferenceEquals(_started, Pictures)) return;
+        _started = Pictures;
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SonkinRecipes.UI/pictures.js");
+            for (var i = 0; i < Pictures.Count; i++) await _module.InvokeVoidAsync("startCut", _areas[i], Pictures[i]);
+        }
+        catch (JSException e)
+        {
+            // The pictures can still be read whole.
+            Logger.LogWarning(e, "The pictures could not be shown.");
+        }
+    }
+
+    async Task Done()
+    {
+        List<byte[]> parts = [];
+        for (var i = 0; i < Pictures.Count; i++)
+        {
+            try
+            {
+                parts.Add((_module is null ? null : await _module.InvokeAsync<byte[]?>("cut", _areas[i], LongestSide)) ?? Pictures[i]);
+            }
+            catch (JSException e)
+            {
+                Logger.LogWarning(e, "A picture could not be cut.");
+                parts.Add(Pictures[i]);
+            }
+        }
+        await OnDone.InvokeAsync(parts);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_module is not null) await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+}

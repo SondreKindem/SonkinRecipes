@@ -14,10 +14,15 @@ RUN dotnet publish src/SonkinRecipes.Server --no-restore -o /app -p:UseAppHost=f
 # The text recognition brings native files for every kind of computer. The image only runs on these.
 RUN find /app/runtimes -mindepth 1 -maxdepth 1 ! -name linux-x64 ! -name linux-arm64 ! -name linux ! -name unix -exec rm -r {} +
 
+# Runs the AI models that the server can download. This one comes for the processor that the image is made for.
+FROM ghcr.io/ggml-org/llama.cpp:server-b13728@sha256:997afcc08f53e946733e60c3677171103c47cd0d588b68375f30eca3978a5647 AS llama
+
 FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
 COPY --from=build --chown=$APP_UID /data /data
 COPY --from=build /app .
+COPY --from=llama /app /llama
+COPY --from=llama /usr/lib/*-linux-gnu/libgomp.so.1 /llama/
 ENV DataPath=/data
 USER $APP_UID
 VOLUME /data
