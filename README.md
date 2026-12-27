@@ -131,7 +131,7 @@ git tag v0.3.0
 git push origin v0.3.0
 ```
 
-GitHub then tests and builds everything, and makes a [release](https://github.com/SondreKindem/SonkinRecipes/releases) with the Android app and the server for `linux-x64` and `linux-arm64`. The server packages have .NET and `llama-server` in them. They need Debian 13 or something as new, with `libicu` and `libssl` installed. The Docker image goes to `ghcr.io/sondrekindem/sonkinrecipes`. A tag with a suffix, such as `v0.3.0-rc.1`, makes a pre-release, which does not count as the latest version.
+GitHub then tests and builds everything, and makes a [release](https://github.com/SondreKindem/SonkinRecipes/releases) with the Android app and the server for `linux-x64` and `linux-arm64`. The server packages have .NET and `llama-server` in them. They need Debian 13 or something as new, with `libgomp1`, `libicu` and `libssl` installed. The Docker image goes to `ghcr.io/sondrekindem/sonkinrecipes`. A tag with a suffix, such as `v0.3.0-rc.1`, makes a pre-release, which does not count as the latest version.
 
 The app gets its version from the tag. Give each release a higher number than the one before, since Android refuses to go back.
 

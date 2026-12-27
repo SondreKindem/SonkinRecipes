@@ -8,7 +8,7 @@ folder=$(dirname "$(realpath "$1")") name=$(basename "$1")
 
 docker run --rm --volume "$folder:/packages:ro" --env NAME="$name" debian:13 bash -euc '
   apt-get update -qq
-  DEBIAN_FRONTEND=noninteractive apt-get install -qq --no-install-recommends ca-certificates curl libicu76 libssl3t64 > /dev/null
+  DEBIAN_FRONTEND=noninteractive apt-get install -qq --no-install-recommends ca-certificates curl libgomp1 libicu76 libssl3t64 > /dev/null
   mkdir /app
   tar --extract --gzip --file "/packages/$NAME" --directory /app
   echo "Version $(cat /app/VERSION)"

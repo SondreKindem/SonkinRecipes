@@ -25,7 +25,6 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
-      - run: docker buildx create --use
       - run: scripts/pack-server.sh "${GITHUB_REF_NAME#v}" linux-x64 packages
       - run: scripts/pack-server.sh "${GITHUB_REF_NAME#v}" linux-arm64 packages
       - uses: actions/upload-artifact@v7
