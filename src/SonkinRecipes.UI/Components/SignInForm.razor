@@ -1,0 +1,73 @@
+@inject RecipeApi Api
+@inject SessionState State
+@inject NavigationManager Navigation
+
+<PageTitle>Sign in to Sonkin Recipes</PageTitle>
+<div class="wrap">
+    <div class="panel narrow">
+        <h1>Sign in</h1>
+        <ErrorNote Message="@(_error ?? ProviderError)" />
+        @if (Session.ProviderName is { } provider)
+        {
+            @* A normal page load, because the browser itself has to visit the provider. *@
+            <div><a class="btn pri" href="@ProviderLink" @onclick="GoToProvider" @onclick:preventDefault>Sign in with @provider</a></div>
+        }
+        @if (Session.PasswordSignIn)
+        {
+            @if (Session.ProviderName is not null)
+            {
+                <h2>Or with a password</h2>
+            }
+            <form class="form" @onsubmit="Submit">
+                <label>User name<input type="text" autocomplete="username" autocapitalize="none" required @bind="_userName" /></label>
+                <label>Password<input type="password" autocomplete="current-password" required @bind="_password" /></label>
+                <div><button type="submit" class="btn @(Session.ProviderName is null ? "pri" : "")" disabled="@_busy">Sign in</button></div>
+            </form>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public required Session Session { get; set; }
+
+    [SupplyParameterFromQuery(Name = "signin")] string? Outcome { get; set; }
+
+    string _userName = "", _password = "";
+    string? _error;
+    bool _busy;
+
+    string? ProviderError => Outcome switch
+    {
+        "denied" => "Your account is not in a group that may use this server. Ask the admin for access.",
+        "failed" => "Signing in did not work. Try again, or ask the admin to check the server's log.",
+        _ => null,
+    };
+
+    string ProviderLink
+    {
+        get
+        {
+            var here = Outcome is null ? "/" + Navigation.ToBaseRelativePath(Navigation.Uri) : "/";
+            return $"api/auth/provider?returnTo={Uri.EscapeDataString(here)}";
+        }
+    }
+
+    void GoToProvider() => Navigation.NavigateTo(ProviderLink, forceLoad: true);
+
+    async Task Submit()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            await Api.Login(new(_userName, _password));
+            await State.Refresh();
+            if (Outcome is not null) Navigation.NavigateTo("");
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+        _busy = false;
+    }
+}

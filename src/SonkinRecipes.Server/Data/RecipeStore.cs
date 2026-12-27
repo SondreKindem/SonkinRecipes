@@ -1,0 +1,107 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using SonkinRecipes.Core;
+
+namespace SonkinRecipes.Server.Data;
+
+public enum SaveOutcome { Saved, NotFound, Changed }
+
+public sealed class RecipeStore(AppDb db, ImageStore images, TimeProvider time)
+{
+    public async Task<List<RecipeSummary>> List(string? search, string? tag, CancellationToken cancel)
+    {
+        var rows = db.Recipes.AsNoTracking();
+        foreach (var word in (search ?? "").ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            rows = rows.Where(r => r.SearchText.Contains(word));
+
+        var found = await rows.OrderByDescending(r => r.UpdatedAt).Select(r => r.Json).ToListAsync(cancel);
+        return found.Select(Read)
+            .Where(r => string.IsNullOrWhiteSpace(tag) || r.Tags?.Contains(tag.Trim(), StringComparer.OrdinalIgnoreCase) == true)
+            .Select(Summarize)
+            .ToList();
+    }
+
+    public async Task<Recipe?> Get(string id, CancellationToken cancel)
+    {
+        var row = await db.Recipes.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, cancel);
+        return row is null ? null : Read(row.Json);
+    }
+
+    public async Task<Recipe> Add(Recipe recipe, CancellationToken cancel)
+    {
+        recipe.Id = Guid.CreateVersion7().ToString("n");
+        recipe.CreatedAt = recipe.UpdatedAt = Now();
+        recipe.Source ??= new RecipeSource { Kind = SourceKinds.Manual };
+        db.Recipes.Add(new RecipeRow
+        {
+            Id = recipe.Id,
+            Json = Write(recipe),
+            SearchText = SearchTextOf(recipe),
+            UpdatedAt = recipe.UpdatedAt.Value.UtcDateTime,
+        });
+        await db.SaveChangesAsync(cancel);
+        return recipe;
+    }
+
+    /// <summary>
+    /// Changes a recipe. When <paramref name="basedOn"/> is given and is not the stored version, nothing is saved.
+    /// </summary>
+    public async Task<(SaveOutcome Outcome, Recipe? Recipe)> Update(
+        string id, DateTimeOffset? basedOn, Func<Recipe, Recipe> change, CancellationToken cancel)
+    {
+        var row = await db.Recipes.FirstOrDefaultAsync(r => r.Id == id, cancel);
+        if (row is null) return (SaveOutcome.NotFound, null);
+
+        var stored = Read(row.Json);
+        if (basedOn is not null && basedOn != stored.UpdatedAt) return (SaveOutcome.Changed, null);
+
+        var (createdAt, previous) = (stored.CreatedAt, stored.UpdatedAt);
+        var recipe = change(stored);
+        recipe.Id = id;
+        recipe.CreatedAt = createdAt;
+        // Always later than before, even when two saves share a millisecond.
+        var now = Now();
+        recipe.UpdatedAt = now > previous ? now : previous!.Value.AddMilliseconds(1);
+
+        row.Json = Write(recipe);
+        row.SearchText = SearchTextOf(recipe);
+        row.UpdatedAt = recipe.UpdatedAt.Value.UtcDateTime;
+        try
+        {
+            await db.SaveChangesAsync(cancel);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return (SaveOutcome.Changed, null);
+        }
+        return (SaveOutcome.Saved, recipe);
+    }
+
+    public async Task<bool> Delete(string id, CancellationToken cancel)
+    {
+        if (await db.Recipes.Where(r => r.Id == id).ExecuteDeleteAsync(cancel) == 0) return false;
+        images.DeleteAll(id);
+        return true;
+    }
+
+    DateTimeOffset Now() => DateTimeOffset.FromUnixTimeMilliseconds(time.GetUtcNow().ToUnixTimeMilliseconds());
+
+    static Recipe Read(string json) => JsonSerializer.Deserialize<Recipe>(json, RecipeJson.Options)!;
+
+    static string Write(Recipe recipe) => JsonSerializer.Serialize(recipe, RecipeJson.Options);
+
+    static string SearchTextOf(Recipe r) => string.Join('\n', new[] { r.Title, r.Description, r.Notes, r.Source?.Name, r.Source?.Author }
+        .Concat(r.Tags ?? [])
+        .Concat((r.Ingredients ?? []).SelectMany(g => g.Items).Select(i => i.Text))
+        .Where(t => !string.IsNullOrEmpty(t))).ToLowerInvariant();
+
+    static RecipeSummary Summarize(Recipe r)
+    {
+        var snippet = r.Description
+            ?? string.Join(", ", (r.Ingredients ?? []).SelectMany(g => g.Items).Select(i => i.Item ?? i.Text).Take(8));
+        if (snippet.Length > 300) snippet = snippet[..300];
+        return new(r.Id, r.Title, snippet == "" ? null : snippet, r.Cover()?.Id,
+            r.TotalMinutes ?? (r.PrepMinutes + r.CookMinutes) ?? r.CookMinutes ?? r.PrepMinutes,
+            r.Servings, r.Tags ?? [], !r.HasStructure());
+    }
+}

@@ -1,0 +1,11 @@
+services:
+  recipes:
+    build: .
+    ports:
+      - "8080:8080"
+    volumes:
+      - recipes:/data
+    restart: unless-stopped
+
+volumes:
+  recipes:

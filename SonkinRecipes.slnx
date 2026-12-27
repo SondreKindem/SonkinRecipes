@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SonkinRecipes.Core/SonkinRecipes.Core.csproj" />
+    <Project Path="src/SonkinRecipes.Server/SonkinRecipes.Server.csproj" />
+    <Project Path="src/SonkinRecipes.UI/SonkinRecipes.UI.csproj" />
+    <Project Path="src/SonkinRecipes.Web/SonkinRecipes.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SonkinRecipes.Tests/SonkinRecipes.Tests.csproj" />
+  </Folder>
+</Solution>

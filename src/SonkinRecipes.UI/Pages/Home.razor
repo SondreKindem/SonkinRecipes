@@ -1,0 +1,144 @@
+@page "/"
+@implements IDisposable
+@inject RecipeApi Api
+
+<PageTitle>Recipes</PageTitle>
+<div class="wrap">
+    <div class="row between">
+        <h1>Recipes</h1>
+        <input class="search" type="search" aria-label="Search recipes and ingredients" placeholder="Search recipes and ingredients"
+               value="@_search" @oninput="Search" />
+    </div>
+    <ErrorNote Message="@_error" />
+    @if (_recipes is not null)
+    {
+        @if (_filters.Count > 0)
+        {
+            <div class="row chips">
+                <button type="button" class="chip" aria-pressed="@Pressed(_filter is null)" @onclick="() => _filter = null">All</button>
+                @foreach (var filter in _filters)
+                {
+                    <button type="button" class="chip" aria-pressed="@Pressed(filter == _filter)" @onclick="() => _filter = filter">@filter.Label</button>
+                }
+            </div>
+        }
+        <div class="grid">
+            @foreach (var recipe in Shown)
+            {
+                <a @key="recipe.Id" class="card" href="recipes/@recipe.Id">
+                    @if (recipe.CoverId is { } cover)
+                    {
+                        <img class="pic" src="@Api.ImageUrl(recipe.Id, cover)" alt="" loading="lazy" />
+                    }
+                    else
+                    {
+                        <span class="pic words"><span>@(recipe.Snippet ?? recipe.Title)</span></span>
+                    }
+                    <span><b>@recipe.Title</b><span class="sm">@DetailsOf(recipe)</span></span>
+                </a>
+            }
+        </div>
+        @if (!Shown.Any())
+        {
+            @if (_search == "" && _filter is null)
+            {
+                <div class="empty">
+                    <h2>No recipes yet</h2>
+                    <p>A title is enough to save one. You can fill in the rest later.</p>
+                    <div><a class="btn pri" href="recipes/new">Add your first recipe</a></div>
+                </div>
+            }
+            else
+            {
+                <p>No recipes match. Try another word, or <button type="button" class="txt" @onclick="ShowAll">show all recipes</button>.</p>
+            }
+        }
+    }
+</div>
+
+@code {
+    const int MaxTagFilters = 12;
+
+    sealed record Filter(string Label, Func<RecipeSummary, bool> Matches);
+
+    List<RecipeSummary>? _recipes;
+    List<Filter> _filters = [];
+    Filter? _filter;
+    string _search = "";
+    string? _error;
+    CancellationTokenSource _typing = new();
+
+    IEnumerable<RecipeSummary> Shown => _filter is null ? _recipes! : _recipes!.Where(_filter.Matches);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Load();
+        _filters = (_recipes ?? [])
+            .SelectMany(r => r.Tags)
+            .GroupBy(t => t, StringComparer.CurrentCultureIgnoreCase)
+            .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase)
+            .Take(MaxTagFilters)
+            .Select(g => new Filter(g.Key, r => r.Tags.Contains(g.Key, StringComparer.CurrentCultureIgnoreCase)))
+            .ToList();
+        if (_recipes is not null && _recipes.Any(r => r.DescriptionOnly) && _recipes.Any(r => !r.DescriptionOnly))
+            _filters.Add(new("Descriptions", r => r.DescriptionOnly));
+    }
+
+    async Task Load()
+    {
+        var search = _search;
+        try
+        {
+            var found = await Api.List(search);
+            // An answer to an earlier search can arrive after a later one.
+            if (search != _search) return;
+            _recipes = found;
+            _error = null;
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+    }
+
+    async Task Search(ChangeEventArgs e)
+    {
+        _search = e.Value?.ToString() ?? "";
+        _typing.Cancel();
+        _typing.Dispose();
+        _typing = new();
+        try
+        {
+            await Task.Delay(200, _typing.Token);
+        }
+        catch (TaskCanceledException)
+        {
+            return;
+        }
+        await Load();
+    }
+
+    Task ShowAll()
+    {
+        _search = "";
+        _filter = null;
+        return Load();
+    }
+
+    static string DetailsOf(RecipeSummary r)
+    {
+        var details = string.Join(", ", new[]
+        {
+            Words.Minutes(r.Minutes), r.Servings is { } servings ? Words.Servings(servings) : null,
+        }.OfType<string>());
+        return details != "" ? details : r.DescriptionOnly ? "Description" : "Ingredients and steps";
+    }
+
+    static string Pressed(bool on) => on ? "true" : "false";
+
+    public void Dispose()
+    {
+        _typing.Cancel();
+        _typing.Dispose();
+    }
+}

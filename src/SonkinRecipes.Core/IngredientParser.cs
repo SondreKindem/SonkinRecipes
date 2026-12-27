@@ -1,0 +1,156 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+
+namespace SonkinRecipes.Core;
+
+/// <summary>An ingredient line cut into the three columns shown on screen. Amount is text, exactly as written.</summary>
+public readonly record struct IngredientParts(string Amount, string Unit, string Name);
+
+/// <summary>
+/// Reads amount, unit and food from a line such as "2-3 tbsp chopped dill".
+/// A line it cannot read keeps only its text, because a missing amount is better than a wrong one.
+/// </summary>
+public static partial class IngredientParser
+{
+    const string Fractions = "¼½¾⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞";
+    static readonly decimal[] FractionValues =
+        [1m / 4, 1m / 2, 3m / 4, 1m / 3, 2m / 3, 1m / 5, 2m / 5, 3m / 5, 4m / 5, 1m / 6, 5m / 6, 1m / 8, 3m / 8, 5m / 8, 7m / 8];
+
+    // English and Norwegian. An unknown unit is not an error: it simply stays part of the food.
+    static readonly HashSet<string> Units = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "mg", "g", "gram", "grams", "hg", "kg", "kilo", "ml", "cl", "dl", "l", "liter", "litre", "liters", "litres",
+        "oz", "ounce", "ounces", "lb", "lbs", "pound", "pounds", "pint", "pints", "quart", "quarts",
+        "tsp", "teaspoon", "teaspoons", "tbsp", "tbs", "tablespoon", "tablespoons", "cup", "cups",
+        "ts", "teskje", "teskjeer", "ss", "spiseskje", "spiseskjeer", "kopp", "kopper", "krm",
+        "pinch", "pinches", "handful", "handfuls", "clove", "cloves", "slice", "slices", "tin", "tins", "can", "cans",
+        "jar", "jars", "pack", "packs", "packet", "packets", "bunch", "bunches", "sprig", "sprigs", "stick", "sticks",
+        "stk", "klype", "klyper", "neve", "never", "fedd", "skive", "skiver", "boks", "bokser", "glass",
+        "pakke", "pakker", "pk", "pose", "poser", "bunt", "bunter", "kvist", "kvister", "beger", "dråper",
+    };
+
+    // One number: "1 1/2", "1/2", "1½", "½", "1 000", "2,5", "2".
+    const string Number = @"(?:\d+\s+\d+/\d+|\d+/\d+|\d+\s?[" + Fractions + "]|[" + Fractions + @"]|\d{1,3}(?:[ \u00A0]\d{3})+(?!\d)|\d+[.,]\d+|\d+)";
+
+    [GeneratedRegex(@"^(?<min>" + Number + @")(?:\s*(?:-|–|—|to\b|til\b)\s*(?<max>" + Number + "))?", RegexOptions.IgnoreCase)]
+    private static partial Regex AmountPattern();
+
+    [GeneratedRegex(@"^[\p{L}]+")]
+    private static partial Regex WordPattern();
+
+    public static Ingredient Parse(string line)
+    {
+        var text = line.Trim();
+        var plain = new Ingredient { Text = text };
+        if (!TryReadAmount(text, out var min, out var max, out var length)) return plain;
+
+        var rest = text[length..];
+        var glued = rest.Length > 0 && !char.IsWhiteSpace(rest[0]);
+        rest = rest.TrimStart();
+
+        string? unit = null;
+        var word = WordPattern().Match(rest).Value;
+        if (Units.Contains(word))
+        {
+            unit = word;
+            rest = rest[word.Length..].TrimStart('.', ' ', '\u00A0');
+        }
+        // "7up" or "3-korn" is a name, not an amount.
+        else if (glued) return plain;
+
+        return new Ingredient { Text = text, Amount = min, AmountMax = max, Unit = unit, Item = FoodIn(rest) };
+    }
+
+    /// <summary>Cuts a line into columns. When amount and text do not match up, everything stays in the name.</summary>
+    public static IngredientParts Split(Ingredient i)
+    {
+        var whole = new IngredientParts("", "", i.Text);
+        if (i.Amount is null || !TryReadAmount(i.Text, out var min, out var max, out var length)) return whole;
+        if (min != i.Amount || max != i.AmountMax) return whole;
+
+        var amount = i.Text[..length];
+        var rest = i.Text[length..].TrimStart();
+        if (i.Unit is null) return new(amount, "", rest);
+        if (!rest.StartsWith(i.Unit, StringComparison.OrdinalIgnoreCase)) return whole;
+        return new(amount, i.Unit, rest[i.Unit.Length..].TrimStart('.', ' ', '\u00A0'));
+    }
+
+    /// <summary>Builds a line from the three columns. With only a name, the name is read as a whole line.</summary>
+    public static Ingredient Join(IngredientParts parts)
+    {
+        string amount = parts.Amount.Trim(), unit = parts.Unit.Trim(), name = parts.Name.Trim();
+        if (amount == "" && unit == "") return Parse(name);
+
+        var text = string.Join(' ', new[] { amount, unit, name }.Where(p => p != ""));
+        if (!TryReadAmount(amount, out var min, out var max, out var length) || length != amount.Length)
+            return new Ingredient { Text = text };
+        return new Ingredient { Text = text, Amount = min, AmountMax = max, Unit = unit == "" ? null : unit, Item = FoodIn(name) };
+    }
+
+    /// <summary>The amount as text, multiplied by <paramref name="factor"/>.</summary>
+    public static string Scale(Ingredient i, decimal factor, IFormatProvider? culture = null)
+    {
+        if (i.Amount is not { } amount) return "";
+        var text = Format(amount * factor);
+        return i.AmountMax is { } max ? $"{text}–{Format(max * factor)}" : text;
+
+        string Format(decimal value)
+        {
+            // Two decimals are plenty in a kitchen, but a small amount must not turn into 0.
+            var rounded = Math.Round(value, 2, MidpointRounding.AwayFromZero);
+            return (rounded == 0 ? Math.Round(value, 4) : rounded).ToString("0.####", culture ?? CultureInfo.CurrentCulture);
+        }
+    }
+
+    /// <summary>The food without what follows it: "salmon, in cubes" is "salmon".</summary>
+    static string? FoodIn(string rest)
+    {
+        var end = rest.IndexOfAny([',', '(', ';']);
+        var food = (end < 0 ? rest : rest[..end]).Trim();
+        return food == "" ? null : food;
+    }
+
+    static bool TryReadAmount(string text, out decimal min, out decimal? max, out int length)
+    {
+        min = 0;
+        max = null;
+        length = 0;
+        var match = AmountPattern().Match(text);
+        if (!match.Success || ReadNumber(match.Groups["min"].Value) is not { } low || low <= 0) return false;
+        // The number goes on, as in "2.5.1" or "1/2/3".
+        if (match.Length < text.Length && text[match.Length] is '/' or '.' or ',' && match.Length + 1 < text.Length && char.IsDigit(text[match.Length + 1])) return false;
+        if (match.Groups["max"].Success)
+        {
+            if (ReadNumber(match.Groups["max"].Value) is not { } high || high < low) return false;
+            max = high;
+        }
+        min = low;
+        length = match.Length;
+        return true;
+    }
+
+    static decimal? ReadNumber(string text)
+    {
+        text = text.Trim();
+        var special = Fractions.IndexOf(text[^1]);
+        if (special >= 0)
+            return text.Length == 1 ? FractionValues[special] : Whole(text[..^1]) + FractionValues[special];
+
+        var slash = text.IndexOf('/');
+        if (slash >= 0)
+        {
+            var parts = text.Split([' ', '\u00A0', '/'], StringSplitOptions.RemoveEmptyEntries);
+            if (Whole(parts[^1]) is not { } divisor || divisor == 0) return null;
+            var fraction = Whole(parts[^2]) / divisor;
+            return parts.Length == 3 ? Whole(parts[0]) + fraction : fraction;
+        }
+
+        var separator = text.IndexOfAny(['.', ',']);
+        // "1.000" is a thousand to some and one to others.
+        if (separator > 0 && text.Length - separator == 4 && text[0] != '0') return null;
+        return Whole(text.Replace(',', '.'));
+
+        static decimal? Whole(string digits) =>
+            decimal.TryParse(digits.Replace(" ", "").Replace("\u00A0", ""), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) ? value : null;
+    }
+}

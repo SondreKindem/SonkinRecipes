@@ -1,0 +1,45 @@
+@inject RecipeApi Api
+@inject SessionState Session
+
+<PageTitle>Set up Sonkin Recipes</PageTitle>
+<div class="wrap">
+    <form class="panel narrow" @onsubmit="Submit">
+        <h1>Set up your server</h1>
+        <p>Create the first admin. You can connect Pocket ID or another login provider afterwards.</p>
+        <label>
+            Setup code
+            <input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required @bind="_code" />
+            <span class="sm">Printed in the server's log when it started.</span>
+        </label>
+        <label>User name<input type="text" autocomplete="username" autocapitalize="none" required @bind="_userName" /></label>
+        <label>
+            Password
+            <input type="password" autocomplete="new-password" minlength="10" required @bind="_password" />
+            <span class="sm">At least 10 characters.</span>
+        </label>
+        <ErrorNote Message="@_error" />
+        <div><button type="submit" class="btn pri" disabled="@_busy">Create admin</button></div>
+    </form>
+</div>
+
+@code {
+    string _code = "", _userName = "", _password = "";
+    string? _error;
+    bool _busy;
+
+    async Task Submit()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            await Api.Setup(new(_code, _userName, _password));
+            await Session.Refresh();
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+        _busy = false;
+    }
+}

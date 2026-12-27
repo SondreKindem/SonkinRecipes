@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#1d3fa0" />
+    <BasePath />
+    <ResourcePreloader />
+    <link rel="icon" type="image/svg+xml" href="@Assets["_content/SonkinRecipes.UI/icon.svg"]" />
+    <link rel="stylesheet" href="@Assets["_content/SonkinRecipes.UI/app.css"]" />
+    <ImportMap />
+    <HeadOutlet @rendermode="ClientOnly" />
+</head>
+
+<body>
+    <p id="starting" role="status">Opening your recipes…</p>
+    <Routes @rendermode="ClientOnly" />
+    <div id="blazor-error-ui">Something went wrong. <a href="">Reload the page</a></div>
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+</body>
+
+</html>
+
+@code {
+    static readonly InteractiveWebAssemblyRenderMode ClientOnly = new(prerender: false);
+}

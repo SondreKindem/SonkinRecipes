@@ -1,0 +1,69 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject SessionState Session
+
+<div class="app">
+    @if (Session.Current is { User: { } user })
+    {
+        <header class="top">
+            <a class="brand" href="">Sonkin Recipes</a>
+            <nav aria-label="Main">
+                <NavLink href="" Match="NavLinkMatch.All">Recipes</NavLink>
+            </nav>
+            <a class="add" href="recipes/new">Add recipe</a>
+            <NavLink class="cog" href="settings" aria-label="Settings">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4a3 3 0 1 0 0 6a3 3 0 1 0 0-6M8 14a3 3 0 1 0 0 6a3 3 0 1 0 0-6"></path></svg>
+            </NavLink>
+        </header>
+        <main>
+            <CascadingValue Value="user">@Body</CascadingValue>
+        </main>
+    }
+    else
+    {
+        <header class="top"><span class="brand">Sonkin Recipes</span></header>
+        <main>
+            @if (_error is not null)
+            {
+                <div class="wrap"><div class="panel">
+                    <h1>The server is not answering</h1>
+                    <p>@_error</p>
+                    <div><button type="button" class="btn pri" @onclick="Load">Try again</button></div>
+                </div></div>
+            }
+            else if (Session.Current is { SetupNeeded: true })
+            {
+                <SetupForm />
+            }
+            else if (Session.Current is { } session)
+            {
+                <SignInForm Session="session" />
+            }
+        </main>
+    }
+</div>
+
+@code {
+    string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Session.Changed += StateHasChanged;
+        await Load();
+    }
+
+    async Task Load()
+    {
+        _error = null;
+        try
+        {
+            await Session.Refresh();
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+    }
+
+    public void Dispose() => Session.Changed -= StateHasChanged;
+}

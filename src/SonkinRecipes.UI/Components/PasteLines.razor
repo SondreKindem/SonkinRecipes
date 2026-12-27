@@ -1,0 +1,36 @@
+@* Fills a list from text copied from somewhere else, one line at a time. *@
+@if (_open)
+{
+    <div class="paste">
+        <label>@Label<textarea rows="6" @bind="_text"></textarea></label>
+        <div class="row">
+            <button type="button" class="btn pri" @onclick="Add">Add lines</button>
+            <button type="button" class="btn" @onclick="Close">Cancel</button>
+        </div>
+    </div>
+}
+else
+{
+    <button type="button" class="btn" @onclick="() => _open = true">Paste a list</button>
+}
+
+@code {
+    [Parameter, EditorRequired] public required string Label { get; set; }
+    [Parameter] public EventCallback<List<string>> OnLines { get; set; }
+
+    bool _open;
+    string _text = "";
+
+    async Task Add()
+    {
+        var lines = _text.Split('\n').Select(l => l.Trim().TrimStart('-', '*', '•', '–').Trim()).Where(l => l != "").ToList();
+        Close();
+        await OnLines.InvokeAsync(lines);
+    }
+
+    void Close()
+    {
+        _open = false;
+        _text = "";
+    }
+}

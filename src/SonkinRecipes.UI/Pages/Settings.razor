@@ -1,0 +1,119 @@
+@page "/settings"
+@inject RecipeApi Api
+@inject SessionState Session
+@inject NavigationManager Navigation
+
+<PageTitle>Settings</PageTitle>
+<div class="wrap">
+    <div class="panel form">
+        <h1>Settings</h1>
+        <div class="row between">
+            <span>Signed in as @User.Name</span>
+            <button type="button" class="btn" @onclick="SignOut">Sign out</button>
+        </div>
+        @if (User.IsAdmin && _settings is { } s)
+        {
+            <form class="form" @onsubmit="Save">
+                <div class="stack">
+                    <h2>Login provider</h2>
+                    <p>Connect Pocket ID, or another provider that supports OpenID Connect, so everyone can use the login they already have.</p>
+                </div>
+                <label>
+                    Address of this server
+                    <input type="text" inputmode="url" placeholder="https://recipes.example.com" @bind="s.PublicUrl" />
+                    <span class="sm">The address people use in the browser.</span>
+                </label>
+                <div class="note">
+                    <p>In Pocket ID, add an OIDC client with this callback URL:</p>
+                    <p><code>@((s.PublicUrl ?? "").Trim().TrimEnd('/'))/signin-oidc</code></p>
+                </div>
+                <label>Provider's address<input type="text" inputmode="url" placeholder="https://id.example.com" @bind="s.Authority" /></label>
+                <label>Client ID<input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" @bind="s.ClientId" /></label>
+                <label>
+                    Client secret
+                    <input type="password" autocomplete="off" placeholder="@(s.HasClientSecret ? "Saved. Leave empty to keep it." : "")" @bind="s.ClientSecret" />
+                </label>
+                <label>Name on the sign-in button<input type="text" placeholder="Pocket ID" @bind="s.ProviderName" /></label>
+                <div class="meta">
+                    <label>
+                        Only let in this group
+                        <input type="text" autocapitalize="none" placeholder="Everyone the provider lets in" @bind="s.RequiredGroup" />
+                    </label>
+                    <label>
+                        Admins are in this group
+                        <input type="text" autocapitalize="none" placeholder="Nobody becomes admin" @bind="s.AdminGroup" />
+                    </label>
+                </div>
+                <label class="check">
+                    <input type="checkbox" @bind="s.PasswordSignIn" />
+                    <span>Allow signing in with a password<span class="sm">A way in if the provider is down. You can turn it off once you have signed in through the provider as an admin.</span></span>
+                </label>
+                <ErrorNote Message="@_error" />
+                <div class="row">
+                    <button type="submit" class="btn pri" disabled="@_busy">Save settings</button>
+                    @if (_saved)
+                    {
+                        <span role="status">Saved</span>
+                    }
+                </div>
+            </form>
+        }
+        else
+        {
+            <ErrorNote Message="@_error" />
+        }
+    </div>
+</div>
+
+@code {
+    [CascadingParameter] public required SignedInUser User { get; set; }
+
+    SignInSettings? _settings;
+    string? _error;
+    bool _busy, _saved;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!User.IsAdmin) return;
+        try
+        {
+            _settings = await Api.GetSignInSettings();
+            _settings.PublicUrl ??= Navigation.BaseUri.TrimEnd('/');
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+    }
+
+    async Task Save()
+    {
+        _busy = true;
+        _error = null;
+        _saved = false;
+        try
+        {
+            _settings = await Api.SaveSignInSettings(_settings!);
+            _saved = true;
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+        _busy = false;
+    }
+
+    async Task SignOut()
+    {
+        try
+        {
+            await Api.Logout();
+            await Session.Refresh();
+            Navigation.NavigateTo("");
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+    }
+}

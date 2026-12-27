@@ -1,0 +1,63 @@
+using Microsoft.EntityFrameworkCore;
+
+namespace SonkinRecipes.Server.Data;
+
+public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
+{
+    public DbSet<RecipeRow> Recipes => Set<RecipeRow>();
+    public DbSet<UserRow> Users => Set<UserRow>();
+    public DbSet<SettingRow> Settings => Set<SettingRow>();
+
+    protected override void OnModelCreating(ModelBuilder model)
+    {
+        model.Entity<RecipeRow>(e =>
+        {
+            e.HasIndex(r => r.UpdatedAt);
+            // Two people saving the same recipe at once must not silently overwrite each other.
+            e.Property(r => r.UpdatedAt).IsConcurrencyToken();
+        });
+        model.Entity<UserRow>(e =>
+        {
+            e.HasIndex(u => u.UserName).IsUnique();
+            e.HasIndex(u => new { u.Issuer, u.Subject }).IsUnique();
+        });
+        model.Entity<SettingRow>().HasKey(s => s.Key);
+    }
+}
+
+/// <summary>
+/// A recipe is stored whole as JSON, so the format can grow without changing the database.
+/// The other columns are copies used to find and sort recipes.
+/// </summary>
+public sealed class RecipeRow
+{
+    public required string Id { get; set; }
+    public required string Json { get; set; }
+
+    /// <summary>Lower-case text of everything worth searching. SQLite itself only ignores case for a to z.</summary>
+    public required string SearchText { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}
+
+public sealed class UserRow
+{
+    public required string Id { get; set; }
+    public required string Name { get; set; }
+
+    /// <summary>Only the local admin has a user name and a password.</summary>
+    public string? UserName { get; set; }
+    public string? PasswordHash { get; set; }
+
+    /// <summary>Who the person is at the login provider. The pair never changes, unlike a name or e-mail address.</summary>
+    public string? Issuer { get; set; }
+    public string? Subject { get; set; }
+    public bool IsAdmin { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime LastSignInAt { get; set; }
+}
+
+public sealed class SettingRow
+{
+    public required string Key { get; set; }
+    public required string Value { get; set; }
+}

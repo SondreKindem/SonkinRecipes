@@ -1,0 +1,8 @@
+@if (Message is not null)
+{
+    <p class="err" role="alert">@Message</p>
+}
+
+@code {
+    [Parameter] public string? Message { get; set; }
+}

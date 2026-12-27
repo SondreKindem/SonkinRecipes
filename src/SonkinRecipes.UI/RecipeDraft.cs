@@ -1,0 +1,176 @@
+using System.Globalization;
+using SonkinRecipes.Core;
+
+namespace SonkinRecipes.UI;
+
+/// <summary>
+/// A recipe while it is being edited: every field is text, exactly as typed.
+/// Whatever the form does not show is carried over untouched when saving.
+/// </summary>
+public sealed class RecipeDraft
+{
+    readonly Recipe _original;
+    string? _textBeforeSwitch, _textAfterSwitch;
+
+    public RecipeDraft(Recipe recipe)
+    {
+        _original = recipe;
+        Title = recipe.Title;
+        Description = recipe.Description ?? "";
+        Yield = recipe.Yield ?? "";
+        Servings = Text(recipe.Servings);
+        PrepMinutes = Text(recipe.PrepMinutes);
+        CookMinutes = Text(recipe.CookMinutes);
+        TotalMinutes = Text(recipe.TotalMinutes);
+        Tags = string.Join(", ", recipe.Tags ?? []);
+        Nutrition = recipe.Nutrition ?? "";
+        Notes = recipe.Notes ?? "";
+        SourceName = recipe.Source?.Name ?? "";
+        SourceAuthor = recipe.Source?.Author ?? "";
+        SourceUrl = recipe.Source?.Url ?? "";
+        Ingredients = (recipe.Ingredients ?? []).Select(g => new Group<IngredientLine>(g.Name, g.Items.Select(i => new IngredientLine(i)))).ToList();
+        Steps = (recipe.Steps ?? []).Select(g => new Group<StepLine>(g.Name, g.Items.Select(s => new StepLine(s)))).ToList();
+        if (Ingredients.Count == 0) Ingredients.Add(new(null, [new()]));
+        if (Steps.Count == 0) Steps.Add(new(null, [new()]));
+        DescriptionOnly = !recipe.HasStructure() && recipe.Description is not null;
+    }
+
+    public string Title { get; set; }
+    public string Description { get; set; }
+    public string Yield { get; set; }
+    public string Servings { get; set; }
+    public string PrepMinutes { get; set; }
+    public string CookMinutes { get; set; }
+    public string TotalMinutes { get; set; }
+    public string Tags { get; set; }
+    public string Nutrition { get; set; }
+    public string Notes { get; set; }
+    public string SourceName { get; set; }
+    public string SourceAuthor { get; set; }
+    public string SourceUrl { get; set; }
+    public List<Group<IngredientLine>> Ingredients { get; }
+    public List<Group<StepLine>> Steps { get; }
+    public bool DescriptionOnly { get; private set; }
+
+    /// <summary>
+    /// Moves ingredients and steps into the description, so none of the words are lost.
+    /// Switching back undoes this, unless the text was changed in between.
+    /// </summary>
+    public void KeepAsDescription()
+    {
+        if (DescriptionOnly) return;
+        DescriptionOnly = true;
+        _textBeforeSwitch = Description;
+        Description = string.Join("\n\n", new[] { Description.Trim() }
+            .Concat(Ingredients.Select(g => Block(g.Name, g.Items.Select(i => i.Read()?.Text), "- ")))
+            .Concat(Steps.Select(g => Block(g.Name, g.Items.Select(s => s.Text.Trim()), "")))
+            .Where(t => t != ""));
+        _textAfterSwitch = Description;
+
+        static string Block(string name, IEnumerable<string?> lines, string mark)
+        {
+            var kept = lines.Where(l => !string.IsNullOrEmpty(l)).Select(l => mark + l).ToList();
+            if (kept.Count == 0) return "";
+            var text = string.Join(mark == "" ? "\n\n" : "\n", kept);
+            return name.Trim() == "" ? text : $"**{name.Trim()}**\n\n{text}";
+        }
+    }
+
+    public void KeepAsIngredientsAndSteps()
+    {
+        if (!DescriptionOnly) return;
+        DescriptionOnly = false;
+        if (_textBeforeSwitch is not null && Description == _textAfterSwitch) Description = _textBeforeSwitch;
+    }
+
+    /// <summary>Builds the recipe to save, or says what needs fixing first.</summary>
+    public (Recipe Recipe, List<string> Errors) Build()
+    {
+        List<string> errors = [];
+        var source = (_original.Source ?? new RecipeSource()) with { Name = SourceName, Author = SourceAuthor, Url = SourceUrl };
+        var recipe = _original with
+        {
+            Title = Title,
+            Description = Description,
+            Yield = Yield,
+            Servings = Number(Servings, "Servings"),
+            PrepMinutes = Number(PrepMinutes, "Preparation minutes"),
+            CookMinutes = Number(CookMinutes, "Cooking minutes"),
+            TotalMinutes = Number(TotalMinutes, "Total minutes"),
+            Tags = Tags.Split(',').ToList(),
+            Nutrition = Nutrition,
+            Notes = Notes,
+            Source = source,
+            Ingredients = DescriptionOnly ? null : Ingredients.Select(g => new IngredientGroup
+            {
+                Name = g.Name,
+                Items = g.Items.Select(i => i.Read()).OfType<Ingredient>().ToList(),
+            }).ToList(),
+            Steps = DescriptionOnly ? null : Steps.Select(g => new StepGroup { Name = g.Name, Items = g.Items.Select(s => s.Read()).ToList() }).ToList(),
+        };
+        RecipeRules.Normalize(recipe);
+        errors.AddRange(RecipeRules.Validate(recipe));
+        return (recipe, errors);
+
+        decimal? Number(string text, string what)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return null;
+            if (decimal.TryParse(text.Trim().Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value)) return value;
+            errors.Add($"{what} must be a number.");
+            return null;
+        }
+    }
+
+    static string Text(decimal? value) => value?.ToString("0.####", CultureInfo.CurrentCulture) ?? "";
+
+    public sealed class Group<T>(string? name, IEnumerable<T> items)
+    {
+        public string Name { get; set; } = name ?? "";
+        public List<T> Items { get; } = items.ToList();
+    }
+
+    public sealed class IngredientLine
+    {
+        readonly Ingredient? _original;
+        readonly IngredientParts _originalParts;
+
+        public IngredientLine() { }
+
+        public IngredientLine(Ingredient ingredient)
+        {
+            _original = ingredient;
+            _originalParts = IngredientParser.Split(ingredient);
+            (Amount, Unit, Name) = _originalParts;
+        }
+
+        public string Amount { get; set; } = "";
+        public string Unit { get; set; } = "";
+        public string Name { get; set; } = "";
+
+        /// <summary>The line as an ingredient. An untouched line stays exactly as it was.</summary>
+        public Ingredient? Read()
+        {
+            var parts = new IngredientParts(Amount, Unit, Name);
+            if (_original is not null && parts == _originalParts) return _original;
+            var read = IngredientParser.Join(parts);
+            return read.Text == "" ? null : read;
+        }
+    }
+
+    public sealed class StepLine
+    {
+        readonly RecipeStep? _original;
+
+        public StepLine() { }
+
+        public StepLine(RecipeStep step)
+        {
+            _original = step;
+            Text = step.Text;
+        }
+
+        public string Text { get; set; } = "";
+
+        public RecipeStep Read() => (_original ?? new RecipeStep()) with { Text = Text };
+    }
+}
