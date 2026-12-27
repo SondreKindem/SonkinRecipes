@@ -1,6 +1,7 @@
 @* Lets people cut pages and photos down to the recipe before anything is read. Doing nothing keeps the whole picture. *@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
+@inject ILogger<PictureCutter> Logger
 
 <section class="stack">
     <h2>What should be read?</h2>
@@ -55,9 +56,10 @@
             _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SonkinRecipes.UI/pictures.js");
             for (var i = 0; i < Pictures.Count; i++) await _module.InvokeVoidAsync("startCut", _areas[i], Pictures[i]);
         }
-        catch (JSException)
+        catch (JSException e)
         {
             // The pictures can still be read whole.
+            Logger.LogWarning(e, "The pictures could not be shown.");
         }
     }
 
@@ -70,8 +72,9 @@
             {
                 parts.Add((_module is null ? null : await _module.InvokeAsync<byte[]?>("cut", _areas[i], LongestSide)) ?? Pictures[i]);
             }
-            catch (JSException)
+            catch (JSException e)
             {
+                Logger.LogWarning(e, "A picture could not be cut.");
                 parts.Add(Pictures[i]);
             }
         }
