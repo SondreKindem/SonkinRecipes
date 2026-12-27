@@ -4,6 +4,9 @@
 set -e
 image=$1 apk=$2 shots=$3
 tools=$ANDROID_HOME/cmdline-tools/latest/bin
+# Without this the two tools below can disagree about where phones are kept.
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 yes | "$tools/sdkmanager" emulator platform-tools "$image" > /dev/null
 echo no | "$tools/avdmanager" create avd --force --name app-test --package "$image" --device pixel_6
 
@@ -12,7 +15,7 @@ DataPath=$(mktemp -d) SetupCode=test-code ASPNETCORE_ENVIRONMENT=Development ASP
 "$ANDROID_HOME/emulator/emulator" -avd app-test -memory 4096 -cores 4 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
 
 export PATH="$ANDROID_HOME/platform-tools:$PATH"
-timeout 300 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done'
+timeout 300 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done' || { tail -40 emulator.log; exit 1; }
 timeout 120 sh -c 'until curl -sf http://localhost:8080/healthz; do sleep 1; done'
 adb shell 'settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; input keyevent 82'
 node tests/app/app.test.mjs "$apk" "$shots"
