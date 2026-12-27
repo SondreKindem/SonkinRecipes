@@ -17,6 +17,22 @@ docker compose logs recipes
 
 The log shows a **setup code**. Open <http://localhost:8080>, enter the code and create the first admin. The code changes each time the server restarts, until there is an admin.
 
+### On Proxmox
+
+This makes a Debian 13 container (LXC) and installs the latest release in it. Run it in the shell of your Proxmox server:
+
+```sh
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/SondreKindem/SonkinRecipes/main/proxmox/sonkin-recipes.sh)"
+```
+
+It shows the settings first and lets you change them: 2 cores, 4 GB of memory, 10 GB of disk and an address from DHCP. At the end it prints the address and the setup code.
+
+To update, open the container's console in Proxmox and type `update`. If the new version does not start, the old one is put back along with the database from before the update. The script only updates Sonkin Recipes. Debian itself is updated with `apt update && apt upgrade`.
+
+The console does not ask for a password, so anyone who can open it in Proxmox has full access to the container. Run `passwd` and remove `/etc/systemd/system/container-getty@1.service.d` to change that.
+
+The recipes are in `/var/lib/sonkin-recipes`, and the [settings](#settings-for-the-container) go in `/etc/sonkin-recipes.env`. For the log, run `journalctl -u sonkin-recipes`.
+
 ## Import recipes
 
 **Add recipe** takes a link, pictures of one recipe, or pasted text. What was read opens as a draft, so you can check it before saving. Pictures can be cropped first, which keeps the rest of the page out. Lines from a picture are shown beside that part of the picture, and amounts that were hard to read are marked. The original is kept with the recipe.
@@ -81,7 +97,7 @@ Put a reverse proxy such as Caddy, Traefik or nginx in front of port 8080. It ha
 
 ## Back up
 
-Everything is in the `/data` folder: the database, the pictures, and the keys that protect sign-ins, the client secret and the AI key. The `models` folder in it can be left out, because AI models are downloaded again. Stop the container before copying it, and keep the copy private. Keep the folder on a local disk, because the database does not work reliably on a network share.
+Everything is in the `/data` folder, or `/var/lib/sonkin-recipes` if you used the Proxmox script. A Proxmox backup of the container includes it. The folder holds the database, the pictures, and the keys that protect sign-ins, the client secret and the AI key. The `models` folder in it can be left out, because AI models are downloaded again. Stop the container before copying it, and keep the copy private. Keep the folder on a local disk, because the database does not work reliably on a network share.
 
 If you use a folder of your own instead of the Docker volume, the container's user (id 1654) must be able to write to it.
 
