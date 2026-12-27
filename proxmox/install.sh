@@ -4,6 +4,7 @@
 #
 #   install.sh v0.3.0
 set -Eeuo pipefail
+umask 022
 
 repo=SondreKindem/SonkinRecipes
 tag=${1:?Give the version to install, such as v0.3.0}
@@ -46,6 +47,7 @@ finish() {
     systemctl daemon-reload
     systemctl reset-failed sonkin-recipes
     if systemctl start sonkin-recipes && answers; then
+      rm -rf "${previous:?}"
       echo "Version $current is running again, and the recipes are as they were before the update."
     else
       echo "Version $current did not start either. See 'journalctl -u sonkin-recipes'." >&2
@@ -132,7 +134,7 @@ main() {
   say "Installing what Sonkin Recipes needs from Debian"
   export DEBIAN_FRONTEND=noninteractive
   quietly apt-get update || fail "Debian's package list could not be updated."
-  quietly apt-get install -y --no-install-recommends ca-certificates curl libicu76 libssl3t64 libstdc++6 tzdata ||
+  quietly apt-get install -y --no-install-recommends ca-certificates curl libgomp1 libicu76 libssl3t64 libstdc++6 tzdata ||
     fail "Debian's packages could not be installed."
 
   say "Downloading Sonkin Recipes ${tag#v}"
