@@ -36,13 +36,15 @@
     [Parameter] public EventCallback OnCancel { get; set; }
 
     ElementReference[] _areas = [];
-    IReadOnlyList<byte[]>? _started;
+    IReadOnlyList<byte[]>? _laidOut, _started;
     IJSObjectReference? _module;
     int _shown;
 
     protected override void OnParametersSet()
     {
-        if (_areas.Length == Pictures.Count && ReferenceEquals(_started, Pictures)) return;
+        // The page around this can render again at any time, and the elements are only handed over once.
+        if (ReferenceEquals(_laidOut, Pictures)) return;
+        _laidOut = Pictures;
         _areas = new ElementReference[Pictures.Count];
         _shown = 0;
     }
