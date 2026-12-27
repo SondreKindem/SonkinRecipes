@@ -19,4 +19,6 @@ timeout 300 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" =
 timeout 120 sh -c 'until curl -sf http://localhost:8080/healthz; do sleep 1; done'
 # A phone that has just started is slow, and Android would cover the app with questions about that.
 adb shell 'settings put global hide_error_dialogs 1; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; input keyevent 82'
+# Google Play services restarts itself soon after a first start. Android then also closes every app that has got a font from it, which includes this one.
+adb shell pm disable-user --user 0 com.google.android.gms
 node tests/app/app.test.mjs "$apk" "$shots"
