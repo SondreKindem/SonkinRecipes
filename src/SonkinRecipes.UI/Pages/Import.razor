@@ -1,0 +1,162 @@
+@page "/import"
+@inject RecipeApi Api
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>Add a recipe</PageTitle>
+<div class="wrap">
+    <div class="panel">
+        <h1>Add a recipe</h1>
+        <div class="seg" role="group" aria-label="Where the recipe is">
+            @foreach (var (way, label) in Ways)
+            {
+                <button type="button" aria-pressed="@(way == _way ? "true" : "false")" @onclick="() => Switch(way)">@label</button>
+            }
+        </div>
+        @switch (_way)
+        {
+            case Pictures:
+                <div class="file drop" @key="Pictures" @ref="_drop">
+                    <b>@(_busy ? "Sending…" : "Choose pictures or screenshots")</b>
+                    <span class="sm">You can also drop them here or paste a screenshot. Several pictures become one recipe.</span>
+                    <InputFile OnChange="SendPictures" accept="image/*" multiple disabled="@_busy" aria-label="Choose pictures or screenshots" />
+                </div>
+                @if (_mode is not null)
+                {
+                    <p class="note">@Privacy</p>
+                }
+                break;
+            case Text:
+                <form class="stack" @key="Text" @onsubmit="SendText">
+                    <label>Recipe text<textarea rows="10" placeholder="Paste or write anything. One sentence is enough." @bind="_text"></textarea></label>
+                    <div><button type="submit" class="btn pri" disabled="@_busy">Continue</button></div>
+                </form>
+                break;
+            default:
+                <form class="inline" @key="Link" @onsubmit="SendLink">
+                    <label>Link to the recipe<input type="text" inputmode="url" autocapitalize="none" placeholder="https://" @bind="_url" /></label>
+                    <button type="submit" class="btn pri" disabled="@_busy">Get recipe</button>
+                </form>
+                break;
+        }
+        <ErrorNote Message="@_error" />
+        <div><a class="txt" href="recipes/new">Write it yourself</a></div>
+        @if (_waiting.Count > 0)
+        {
+            <section class="stack">
+                <h2>Waiting to be checked</h2>
+                <ul class="waiting">
+                    @foreach (var import in _waiting)
+                    {
+                        <li @key="import.Id">
+                            <span><b>@(import.Title ?? NameOf(import))</b><span class="sm">@StateOf(import)</span></span>
+                            <a class="btn" href="import/@import.Id">Open</a>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    </div>
+</div>
+
+@code {
+    const string Link = "link", Pictures = "picture", Text = "text";
+    const int LongestSide = 2600, MaxPictures = 10;
+
+    static readonly (string Way, string Label)[] Ways = [(Link, "Link"), (Pictures, "Picture"), (Text, "Text")];
+
+    [SupplyParameterFromQuery(Name = "from")] public string? From { get; set; }
+
+    List<ImportSummary> _waiting = [];
+    string _way = Link, _url = "", _text = "";
+    string? _mode, _error;
+    bool _busy, _listening;
+    ElementReference _drop;
+
+    string Privacy => _mode switch
+    {
+        ReadingModes.HostedAi => "Pictures are sent to the AI service that this server's admin has chosen.",
+        ReadingModes.LocalAi => "Pictures are read by an AI model that belongs to this server. They are not sent to anyone else. It can take some minutes.",
+        ReadingModes.Off => "This server keeps your pictures but does not read them. You fill in the recipe yourself, with the picture beside you.",
+        _ => "Pictures are read on this server and are not sent anywhere else. Printed text works best.",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (From is Pictures or Text) _way = From;
+        try
+        {
+            _mode = (await Api.GetReadingInfo()).Mode;
+            _waiting = await Api.ListImports();
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_way != Pictures || _listening) return;
+        _listening = true;
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SonkinRecipes.UI/pictures.js");
+            await module.InvokeVoidAsync("acceptPaste", _drop);
+        }
+        catch (JSException)
+        {
+            // Choosing a file still works.
+        }
+    }
+
+    void Switch(string way)
+    {
+        _way = way;
+        _error = null;
+        if (way != Pictures) _listening = false;
+    }
+
+    Task SendLink() => Send(() => Api.ImportLink(_url));
+
+    Task SendText() => Send(() => Api.ImportText(_text));
+
+    Task SendPictures(InputFileChangeEventArgs e) => Send(async () =>
+    {
+        if (e.FileCount > MaxPictures) throw new ApiException($"One recipe can have at most {MaxPictures} pictures.");
+        List<byte[]> pictures = [];
+        foreach (var file in e.GetMultipleFiles(MaxPictures))
+            pictures.Add(await BrowserPictures.Read(file, LongestSide) ?? throw new ApiException(BrowserPictures.CannotOpen));
+        return await Api.ImportPictures(pictures);
+    });
+
+    async Task Send(Func<Task<ImportDraft>> start)
+    {
+        if (_busy) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            Navigation.NavigateTo($"import/{(await start()).Id}");
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+        _busy = false;
+    }
+
+    static string NameOf(ImportSummary import) => import.Kind switch
+    {
+        SourceKinds.Website => import.Url ?? "A web page",
+        SourceKinds.Image => "A picture",
+        _ => "A text",
+    };
+
+    static string StateOf(ImportSummary import) => import.State switch
+    {
+        ImportStates.Working => "Being read",
+        ImportStates.Failed => "Could not be read",
+        _ => "Ready to check",
+    };
+}

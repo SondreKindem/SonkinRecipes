@@ -46,6 +46,18 @@ public class WebRecipeTests
     }
 
     [Fact]
+    public void Names_inside_the_embedded_list_become_parts()
+    {
+        var recipe = Read("""
+            <html><head><script type="application/ld+json">{"@type":"Recipe","name":"Tacopai","recipeIngredient":
+            ["en porsjon paibunn","fyll:","400 g kjøttdeig","en halv paprika","halvannen dl melk"]}</script></head><body></body></html>
+            """).Recipe;
+        Assert.Equal([null, "Fyll"], recipe.Ingredients!.Select(g => g.Name));
+        Assert.Equal([400m, .5m, 1.5m], recipe.Ingredients![1].Items.Select(i => i.Amount));
+        Assert.Equal("dl", recipe.Ingredients[1].Items[2].Unit);
+    }
+
+    [Fact]
     public void Broken_embedded_data_does_not_stop_the_page_from_being_read()
     {
         var recipe = Read("""

@@ -87,10 +87,11 @@ public sealed class ImportApiTests : IDisposable
         // Nothing about this server or its people leaves with the request.
         Assert.All(_web.Seen, s => Assert.DoesNotContain("sonkin", s.Request.ToString(), StringComparison.OrdinalIgnoreCase));
 
-        // Whatever the page sends as the source, the original is the server's own.
-        var changed = draft.Recipe with { Title = "Fredagsquiche", Source = new() { Url = "https://evil.example/", Warnings = ["Check the milk."] } };
+        // Where it came from can be corrected, but the original is the server's own.
+        var changed = draft.Recipe with { Title = "Fredagsquiche", Source = new() { Url = draft.Recipe.Source.Url, Name = "Our paper", Warnings = ["Check the milk."] } };
         var saved = await Read<Recipe>(await browser.PostAsJsonAsync($"/api/imports/{draft.Id}/save", changed, RecipeJson.Options));
         Assert.Equal((draft.Id, "Fredagsquiche", "https://food.example/quiche"), (saved.Id, saved.Title, saved.Source!.Url));
+        Assert.Equal((SourceKinds.Website, "Our paper"), (saved.Source.Kind, saved.Source.Name));
         Assert.Equal(["Check the milk."], saved.Source.Warnings);
         Assert.NotNull(saved.Source.OriginalData);
         Assert.NotNull(saved.Source.ImportedAt);

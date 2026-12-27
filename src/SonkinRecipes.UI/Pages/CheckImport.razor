@@ -1,0 +1,289 @@
+@page "/import/{Id}"
+@implements IDisposable
+@inject RecipeApi Api
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>Check the recipe</PageTitle>
+<NavigationLock ConfirmExternalNavigation="@_changed" OnBeforeInternalNavigation="ConfirmLeaving" />
+
+@if (_draft is { } d)
+{
+    <form @onsubmit="Save" @oninput="() => _changed = true">
+        <div class="wrap">
+            <div class="stack">
+                <h1>Check the recipe</h1>
+                @if (_import!.Recipe.Source?.Url is { } url && RecipeRules.IsWebAddress(url))
+                {
+                    <p class="sm">Read from <a href="@url" target="_blank" rel="noopener noreferrer">@Shorten(url)</a></p>
+                }
+                @if (_import.Notice is not null)
+                {
+                    <p class="note">@_import.Notice</p>
+                }
+            </div>
+            @if (HasOriginal)
+            {
+                <div class="seg ponly" role="group" aria-label="Show">
+                    <button type="button" aria-pressed="@(_showOriginal ? "false" : "true")" @onclick="() => _showOriginal = false">Recipe</button>
+                    <button type="button" aria-pressed="@(_showOriginal ? "true" : "false")" @onclick="() => _showOriginal = true">Original</button>
+                </div>
+            }
+            <div class="rev @(HasOriginal ? _showOriginal ? "showorig" : "showform" : "solo")">
+                @if (HasOriginal)
+                {
+                    <section class="orig">
+                        <h2>Original</h2>
+                        <div class="sheets">
+                            @foreach (var image in Originals)
+                            {
+                                <a href="@UrlOf(image.Id)" target="_blank" title="Open the whole picture"><img class="paper" src="@UrlOf(image.Id)" alt="The original" /></a>
+                            }
+                            @if (Originals.Count == 0)
+                            {
+                                <p class="quote asis">@_import.Recipe.Source!.OriginalText</p>
+                            }
+                        </div>
+                    </section>
+                }
+                <section class="form">
+                    <RecipeFields Draft="d" OnChange="() => _changed = true" Checks="_checks" PictureUrl="UrlOf" OnChecked="Approve">
+                        <Picture>
+                            <PictureField @ref="_picture" Recipe="_import.Recipe" ImportId="@Id" OnChange="() => _changed = true" />
+                        </Picture>
+                    </RecipeFields>
+                </section>
+            </div>
+        </div>
+        <div class="bar">
+            <div class="grow">
+                @if (_error is not null)
+                {
+                    <ErrorNote Message="@_error" />
+                }
+                else if (Doubts.Count > 0)
+                {
+                    <p>@(Doubts.Count == 1 ? "One line needs" : $"{Doubts.Count} lines need") a second look.</p>
+                }
+            </div>
+            @if (_saved is null)
+            {
+                <button type="button" class="btn" disabled="@_busy" @onclick="Discard">Throw away</button>
+            }
+            <button type="submit" class="btn pri" disabled="@_busy">Save recipe</button>
+        </div>
+    </form>
+}
+else
+{
+    <div class="wrap">
+        <div class="panel">
+            @if (_missing)
+            {
+                <h1>Nothing to check here</h1>
+                <p>This import has been saved or thrown away. <a href="import">Add a recipe</a></p>
+            }
+            else if (_import is { State: ImportStates.Failed } failed)
+            {
+                <h1>The recipe could not be read</h1>
+                <div class="err stack" role="alert">
+                    <p>@failed.Error</p>
+                    @if (failed.Kind == SourceKinds.Website)
+                    {
+                        <p>You can still bring the recipe in another way.</p>
+                    }
+                    <div class="row">
+                        @if (failed.Kind == SourceKinds.Website)
+                        {
+                            <button type="button" class="btn" @onclick="@(() => StartOver("text"))">Paste the text</button>
+                            <button type="button" class="btn" @onclick="@(() => StartOver("picture"))">Use a screenshot</button>
+                        }
+                        <button type="button" class="btn" disabled="@_busy" @onclick="Retry">Try again</button>
+                        <button type="button" class="btn" disabled="@_busy" @onclick="@(() => StartOver(""))">Throw away</button>
+                    </div>
+                </div>
+            }
+            else if (_import is not null)
+            {
+                <h1>Reading the recipe</h1>
+                <div class="work" role="status">
+                    <progress aria-label="Reading"></progress>
+                    @if (_slow)
+                    {
+                        <p>This is taking a while. You can leave this page, and the recipe will be waiting under Add recipe.</p>
+                    }
+                    <div><button type="button" class="btn" disabled="@_busy" @onclick="@(() => StartOver(""))">Cancel</button></div>
+                </div>
+            }
+            <ErrorNote Message="@_error" />
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public required string Id { get; set; }
+
+    readonly CancellationTokenSource _leaving = new();
+    ImportDraft? _import;
+    RecipeDraft? _draft;
+    Dictionary<RecipeDraft.IngredientLine, LineCheck> _checks = new(ReferenceEqualityComparer.Instance);
+    PictureField? _picture;
+    Recipe? _saved;
+    string? _error;
+    bool _changed, _busy, _missing, _slow, _showOriginal;
+
+    List<RecipeImage> Originals => _import?.Recipe.Images?.Where(i => i.Role == ImageRoles.Original).ToList() ?? [];
+
+    // A web page is better read on the web, so only its link is shown.
+    bool HasOriginal => _import!.Kind != SourceKinds.Website && (Originals.Count > 0 || _import.Recipe.Source?.OriginalText is not null);
+
+    List<(RecipeDraft.IngredientLine Line, string Message)> Doubts => _draft is null || _draft.DescriptionOnly ? []
+        : _draft.Ingredients.SelectMany(g => g.Items).Where(l => l.IsUntouched && _checks.GetValueOrDefault(l)?.Message is not null)
+            .Select(l => (l, _checks[l].Message!)).ToList();
+
+    protected override Task OnInitializedAsync() => Follow();
+
+    /// <summary>Asks often at first, since most imports take a few seconds, and then less and less.</summary>
+    async Task Follow()
+    {
+        var started = DateTime.UtcNow;
+        while (!_leaving.IsCancellationRequested)
+        {
+            try
+            {
+                _import = await Api.GetImport(Id);
+                _error = null;
+            }
+            catch (ApiException e)
+            {
+                _error = e.Message;
+                if (_import is null) return;
+            }
+            _missing = _import is null;
+            if (_import is { State: ImportStates.Ready }) Open();
+            if (_import is not { State: ImportStates.Working }) return;
+
+            var waited = DateTime.UtcNow - started;
+            _slow = waited > TimeSpan.FromSeconds(12);
+            StateHasChanged();
+            try
+            {
+                await Task.Delay(waited.TotalSeconds switch { < 10 => 500, < 60 => 2000, _ => 5000 }, _leaving.Token);
+            }
+            catch (TaskCanceledException)
+            {
+                return;
+            }
+        }
+    }
+
+    void Open()
+    {
+        _draft = new RecipeDraft(_import!.Recipe);
+        foreach (var check in _import.Checks)
+            if (check.Group < _draft.Ingredients.Count && check.Item < _draft.Ingredients[check.Group].Items.Count)
+                _checks[_draft.Ingredients[check.Group].Items[check.Item]] = check;
+    }
+
+    void Approve(RecipeDraft.IngredientLine line) => _checks[line] = _checks[line] with { Message = null };
+
+    string UrlOf(string imageId) => Api.ImportImageUrl(Id, imageId);
+
+    static string Shorten(string url) => url.Length <= 70 ? url : url[..67] + "…";
+
+    async Task Save()
+    {
+        if (_busy) return;
+        _error = null;
+        var (recipe, errors) = _draft!.Build();
+        if (errors.Count > 0)
+        {
+            _error = string.Join(' ', errors);
+            return;
+        }
+        // What was not looked at follows the recipe, so whoever cooks it knows.
+        recipe.Source!.Warnings = Doubts.Select(d => $"“{d.Line.Read()!.Text}”: {d.Message}").ToList() is { Count: > 0 } left ? left : null;
+
+        _busy = true;
+        try
+        {
+            // The import is gone once it is saved, so a second try only has the picture left to do.
+            _saved ??= await Api.SaveImport(Id, recipe);
+            await _picture!.Save(_saved);
+            _changed = false;
+            Navigation.NavigateTo($"recipes/{_saved.Id}", replace: true);
+        }
+        catch (ApiException e)
+        {
+            _error = _saved is null ? e.Message : $"The recipe is saved, but its picture is not. {e.Message}";
+        }
+        _busy = false;
+    }
+
+    async Task Discard()
+    {
+        try
+        {
+            if (!await JS.InvokeAsync<bool>("confirm", "Throw this recipe away?")) return;
+        }
+        catch (JSException)
+        {
+            return;
+        }
+        await StartOver("");
+    }
+
+    async Task Retry()
+    {
+        _busy = true;
+        try
+        {
+            _import = await Api.RetryImport(Id);
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+        _busy = false;
+        await Follow();
+    }
+
+    async Task StartOver(string from)
+    {
+        _busy = true;
+        try
+        {
+            await Api.DeleteImport(Id);
+        }
+        catch (ApiException e) when (e.Status == System.Net.HttpStatusCode.NotFound)
+        {
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+            _busy = false;
+            return;
+        }
+        _changed = false;
+        Navigation.NavigateTo(from == "" ? "import" : $"import?from={from}");
+    }
+
+    async Task ConfirmLeaving(LocationChangingContext context)
+    {
+        if (!_changed) return;
+        try
+        {
+            if (!await JS.InvokeAsync<bool>("confirm", "Leave without saving? The recipe stays under Add recipe, without your changes.")) context.PreventNavigation();
+        }
+        catch (JSException)
+        {
+            context.PreventNavigation();
+        }
+    }
+
+    public void Dispose()
+    {
+        _leaving.Cancel();
+        _leaving.Dispose();
+    }
+}

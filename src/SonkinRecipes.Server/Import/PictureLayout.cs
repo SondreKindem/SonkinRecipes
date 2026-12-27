@@ -64,7 +64,7 @@ public static partial class PictureLayout
             Height = Math.Max(1, (c[3].Y - c[0].Y + c[2].Y - c[1].Y) / 2),
             StartScore = line.StartScore,
             Area = new(picture.ImageId, Math.Clamp(left / picture.Width, 0, 1), Math.Clamp(top / picture.Height, 0, 1),
-                Math.Clamp((right - left) / picture.Width, 0, 1), Math.Clamp((bottom - top) / picture.Height, 0, 1)),
+                Math.Clamp((right - left) / picture.Width, 0, 1), Math.Clamp((bottom - top) / picture.Height, 0, 1)) { Shape = picture.Width / picture.Height },
         };
     }
 

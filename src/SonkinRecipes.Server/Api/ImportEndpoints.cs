@@ -91,8 +91,9 @@ public static class ImportEndpoints
             if (await store.Get(id, cancel) is not { } draft || await db.Imports.FindAsync([id], cancel) is not { } row) return Results.NotFound();
             if (draft.State == ImportStates.Working) return Problem("This recipe is still being read.");
 
+            // People can correct where it came from. The original itself is the server's to keep.
             var source = draft.Recipe.Source!;
-            source.Warnings = recipe.Source?.Warnings;
+            (source.Name, source.Author, source.Url, source.Warnings) = (recipe.Source?.Name, recipe.Source?.Author, recipe.Source?.Url, recipe.Source?.Warnings);
             recipe.Source = source;
             recipe.Images = draft.Recipe.Images;
             RecipeRules.Normalize(recipe);

@@ -33,6 +33,7 @@ public static partial class NorwegianLetters
 
     static string Restore(string text)
     {
+        text = text.Replace("aæ", "æ");
         text = WrongA().Replace(text, m => char.IsUpper(m.Value[0]) ? "Å" : "å");
         text = WrongO().Replace(text, m => char.IsUpper(m.Value[0]) ? "Ø" : "ø");
         return MissingStroke().Replace(text, m =>

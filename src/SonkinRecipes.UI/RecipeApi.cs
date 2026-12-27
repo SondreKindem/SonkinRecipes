@@ -54,6 +54,44 @@ public sealed class RecipeApi(HttpClient http)
     public Task<SignInSettings> SaveSignInSettings(SignInSettings settings) =>
         Read<SignInSettings>(HttpMethod.Put, "api/settings/sign-in", Json(settings));
 
+    public Task<List<ImportSummary>> ListImports() => Read<List<ImportSummary>>(HttpMethod.Get, "api/imports");
+    public Task<ReadingInfo> GetReadingInfo() => Read<ReadingInfo>(HttpMethod.Get, "api/imports/reading");
+    public Task<ImportDraft> ImportLink(string url) => Read<ImportDraft>(HttpMethod.Post, "api/imports/link", Json(new LinkImport(url)));
+    public Task<ImportDraft> ImportText(string text) => Read<ImportDraft>(HttpMethod.Post, "api/imports/text", Json(new TextImport(text)));
+
+    public Task<ImportDraft> ImportPictures(IEnumerable<byte[]> pictures)
+    {
+        var form = new MultipartFormDataContent();
+        foreach (var picture in pictures) form.Add(new ByteArrayContent(picture), "pictures", "picture.jpg");
+        return Read<ImportDraft>(HttpMethod.Post, "api/imports/pictures", form);
+    }
+
+    /// <summary>Returns null when it has been saved or thrown away.</summary>
+    public async Task<ImportDraft?> GetImport(string id)
+    {
+        try
+        {
+            return await Read<ImportDraft>(HttpMethod.Get, ImportPath(id));
+        }
+        catch (ApiException e) when (e.Status == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
+    public Task<ImportDraft> RetryImport(string id) => Read<ImportDraft>(HttpMethod.Post, $"{ImportPath(id)}/retry");
+    public Task<Recipe> SaveImport(string id, Recipe recipe) => Read<Recipe>(HttpMethod.Post, $"{ImportPath(id)}/save", Json(recipe));
+    public Task DeleteImport(string id) => Send(HttpMethod.Delete, ImportPath(id));
+
+    public string ImportImageUrl(string importId, string imageId) =>
+        new Uri(http.BaseAddress!, $"{ImportPath(importId)}/images/{Uri.EscapeDataString(imageId)}").ToString();
+
+    public Task<ReadingSettings> GetReadingSettings() => Read<ReadingSettings>(HttpMethod.Get, "api/settings/reading");
+    public Task<ReadingSettings> SaveReadingSettings(ReadingSettings settings) => Read<ReadingSettings>(HttpMethod.Put, "api/settings/reading", Json(settings));
+    public Task<AiTestResult> TestReadingSettings(ReadingSettings settings) => Read<AiTestResult>(HttpMethod.Post, "api/settings/reading/test", Json(settings));
+
+    static string ImportPath(string id) => $"api/imports/{Uri.EscapeDataString(id)}";
+
     static string RecipePath(string id) => $"api/recipes/{Uri.EscapeDataString(id)}";
 
     static JsonContent Json<T>(T value) => JsonContent.Create(value, options: RecipeJson.Options);
@@ -78,7 +116,7 @@ public sealed class RecipeApi(HttpClient http)
         {
             response = await http.SendAsync(new HttpRequestMessage(method, path) { Content = content });
         }
-        catch (HttpRequestException)
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {
             throw new ApiException("Could not reach the server. Check the connection and try again.");
         }

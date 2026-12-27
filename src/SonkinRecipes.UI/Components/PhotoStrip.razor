@@ -1,0 +1,21 @@
+@using System.Globalization
+@* The piece of a picture that an ingredient line was read from. *@
+<svg class="strip" viewBox="@(FormattableString.Invariant($"{Left:0.#} {Top:0.#} {Width:0.#} {Height:0.#}"))" preserveAspectRatio="xMinYMid meet" role="img" aria-label="This line in the picture">
+    <image href="@Url" width="@Side(Area.Shape)" height="@Side(1)" preserveAspectRatio="none"></image>
+</svg>
+
+@code {
+    const double Scale = 1000;
+
+    [Parameter, EditorRequired] public required PhotoArea Area { get; set; }
+    [Parameter, EditorRequired] public required string Url { get; set; }
+
+    // Some room around the words, so a letter at the edge is not cut off.
+    double Room => Area.Height * Scale * .15;
+    double Left => Area.X * Area.Shape * Scale - Room * 2;
+    double Top => Area.Y * Scale - Room;
+    double Width => Area.Width * Area.Shape * Scale + Room * 4;
+    double Height => Area.Height * Scale + Room * 2;
+
+    static string Side(double value) => (value * Scale).ToString("0.#", CultureInfo.InvariantCulture);
+}

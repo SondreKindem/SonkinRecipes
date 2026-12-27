@@ -28,6 +28,7 @@ public static partial class WebRecipe
         {
             recipe = embedded.Recipe;
             images.AddRange(embedded.Images);
+            recipe.Ingredients = recipe.Ingredients?.SelectMany(SplitAtNames).ToList();
             RecipeRules.Normalize(recipe);
         }
 
@@ -78,6 +79,22 @@ public static partial class WebRecipe
         var addresses = images.Select(i => Uri.TryCreate(new Uri(page.BaseUri is { Length: > 0 } home && RecipeRules.IsWebAddress(home) ? home : address.AbsoluteUri), i, out var full) ? full : null)
             .OfType<Uri>().Where(u => u.Scheme is "http" or "https").Distinct().ToList();
         return new(recipe, addresses, text);
+    }
+
+    /// <summary>Some sites put the name of a part, such as "Filling:", in the list itself.</summary>
+    static IEnumerable<IngredientGroup> SplitAtNames(IngredientGroup group)
+    {
+        var part = new IngredientGroup { Name = group.Name };
+        foreach (var line in group.Items)
+        {
+            if (line.Amount is null && line.Text.TrimEnd() is { Length: < 50 } text && text.EndsWith(':'))
+            {
+                yield return part;
+                part = new() { Name = char.ToUpperInvariant(text[0]) + text[1..].TrimEnd(':', ' ') };
+            }
+            else part.Items.Add(line);
+        }
+        yield return part;
     }
 
     static bool SameLines(Recipe a, Recipe b)

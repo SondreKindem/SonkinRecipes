@@ -48,6 +48,8 @@ public sealed class AiReader(HttpMessageHandler handler) : IDisposable
     /// <summary>Tries the settings with a small picture, since many models can only read text.</summary>
     public async Task<AiTestResult> Test(ReadingSettings settings, CancellationToken cancel)
     {
+        using var patience = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        patience.CancelAfter(TimeSpan.FromSeconds(80));
         try
         {
             var picture = Path.Combine(AppContext.BaseDirectory, "Models", "test-picture.png");
@@ -60,7 +62,7 @@ public sealed class AiReader(HttpMessageHandler handler) : IDisposable
                         new JsonObject { ["type"] = "image_url", ["image_url"] = new JsonObject { ["url"] = $"data:image/png;base64,{Convert.ToBase64String(await File.ReadAllBytesAsync(picture, cancel))}" } },
                         new JsonObject { ["type"] = "text", ["text"] = "Copy the text in this picture. Answer with the text only." }),
                 }),
-            }, cancel);
+            }, patience.Token);
             return reply.Contains("250", StringComparison.Ordinal)
                 ? new(true, "It works. The model read the test picture.")
                 : new(false, "The model answered, but it could not read the test picture. Choose a model that can see pictures.");
@@ -68,6 +70,10 @@ public sealed class AiReader(HttpMessageHandler handler) : IDisposable
         catch (ImportException e)
         {
             return new(false, e.Message);
+        }
+        catch (OperationCanceledException) when (!cancel.IsCancellationRequested)
+        {
+            return new(false, "The model did not answer within 80 seconds. Imports wait longer than that, so it can still work, but slowly.");
         }
     }
 

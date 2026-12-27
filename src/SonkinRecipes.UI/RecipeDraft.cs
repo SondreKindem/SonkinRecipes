@@ -52,6 +52,11 @@ public sealed class RecipeDraft
     public List<Group<StepLine>> Steps { get; }
     public bool DescriptionOnly { get; private set; }
 
+    /// <summary>Details that the form tucks away are shown from the start when some are filled in.</summary>
+    public bool HasDetails => _original.Notes is not null || _original.PrepMinutes is not null || _original.CookMinutes is not null
+        || _original.Yield is not null || _original.Nutrition is not null || (_original.HasStructure() && _original.Description is not null)
+        || _original.Source is { Url: not null } or { Name: not null } or { Author: not null };
+
     /// <summary>
     /// Moves ingredients and steps into the description, so none of the words are lost.
     /// Switching back undoes this, unless the text was changed in between.
@@ -147,12 +152,13 @@ public sealed class RecipeDraft
         public string Unit { get; set; } = "";
         public string Name { get; set; } = "";
 
+        public bool IsUntouched => _original is not null && new IngredientParts(Amount, Unit, Name) == _originalParts;
+
         /// <summary>The line as an ingredient. An untouched line stays exactly as it was.</summary>
         public Ingredient? Read()
         {
-            var parts = new IngredientParts(Amount, Unit, Name);
-            if (_original is not null && parts == _originalParts) return _original;
-            var read = IngredientParser.Join(parts);
+            if (IsUntouched) return _original;
+            var read = IngredientParser.Join(new(Amount, Unit, Name));
             return read.Text == "" ? null : read;
         }
     }

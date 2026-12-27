@@ -46,6 +46,9 @@ public sealed record LineCheck(int Group, int Item, string? Message, PhotoArea? 
 /// <summary>A part of a picture, as fractions of its width and height.</summary>
 public sealed record PhotoArea(string ImageId, double X, double Y, double Width, double Height)
 {
+    /// <summary>The whole picture's width divided by its height.</summary>
+    public double Shape { get; init; } = 1;
+
     public PhotoArea Join(PhotoArea other)
     {
         double left = Math.Min(X, other.X), top = Math.Min(Y, other.Y);
