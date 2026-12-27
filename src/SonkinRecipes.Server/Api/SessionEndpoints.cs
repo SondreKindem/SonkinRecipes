@@ -52,7 +52,12 @@ public static class SessionEndpoints
             return Results.NoContent();
         }).RequireRateLimiting(PasswordLimit);
 
-        routes.MapPost("/api/auth/logout", () => Results.SignOut(authenticationSchemes: [CookieAuthenticationDefaults.AuthenticationScheme]));
+        routes.MapPost("/api/auth/logout", async (ClaimsPrincipal person, PhoneStore phones, CancellationToken cancel) =>
+        {
+            if (person.PhoneId() is not { } phone) return Results.SignOut(authenticationSchemes: [CookieAuthenticationDefaults.AuthenticationScheme]);
+            await phones.Remove(person.UserId(), phone, cancel);
+            return Results.NoContent();
+        });
 
         // A page the browser opens, not a call: it sends the person to the login provider and back.
         routes.MapGet("/api/auth/provider", (string? returnTo, SignInSettingsStore settings) =>

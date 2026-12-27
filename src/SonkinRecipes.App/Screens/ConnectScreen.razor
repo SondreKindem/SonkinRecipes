@@ -1,0 +1,61 @@
+@implements IDisposable
+@inject DeviceApp Device
+
+@* The first thing people see. It also shows an address that came from the server's QR code. *@
+<div class="app">
+    <header class="top"><span class="brand">Sonkin Recipes</span></header>
+    <main>
+        <div class="wrap">
+            <form class="panel narrow" @onsubmit="Connect">
+                <h1>Connect to your server</h1>
+                <p>This app shows the recipes on a server that you or someone you know runs.</p>
+                <label>
+                    Server address
+                    <input type="text" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" required placeholder="recipes.example.com" @bind="_address" />
+                </label>
+                <ErrorNote Message="@_error" />
+                <div><button type="submit" class="btn pri" disabled="@_busy">@(_busy ? "Connecting…" : "Connect")</button></div>
+                <div class="note"><p>You can also open the server on a computer, go to <b>Settings</b> and press <b>Connect a phone</b>. Then point this phone's camera at the code.</p></div>
+                @if (LocalNetwork.NeedsPermission)
+                {
+                    <p class="sm">If your server is at home, Android asks whether the app may find nearby devices. The app only uses that to reach your server.</p>
+                }
+            </form>
+        </div>
+    </main>
+</div>
+
+@code {
+    string _address = "";
+    string? _error;
+    bool _busy;
+
+    protected override void OnInitialized()
+    {
+        _address = Device.Offered ?? "";
+        Device.AddressOffered += Show;
+    }
+
+    void Show() => _ = InvokeAsync(() =>
+    {
+        (_address, _error) = (Device.Offered ?? "", null);
+        StateHasChanged();
+    });
+
+    async Task Connect()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            await Device.Connect(_address);
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+        _busy = false;
+    }
+
+    public void Dispose() => Device.AddressOffered -= Show;
+}

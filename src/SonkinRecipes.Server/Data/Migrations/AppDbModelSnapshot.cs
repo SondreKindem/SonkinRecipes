@@ -15,7 +15,7 @@ partial class AppDbModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227172757_Imports";
+    public override string LastMigrationId => "20261227184837_Phones";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -41,6 +41,42 @@ partial class AppDbModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("Imports");
+            });
+
+        modelBuilder.Entity("SonkinRecipes.Server.Data.PhoneRow", b =>
+            {
+                b.Property<string>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("FromProvider")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime>("LastUsedAt")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("TokenHash")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TokenHash")
+                    .IsUnique();
+
+                b.HasIndex("UserId");
+
+                b.ToTable("Phones");
             });
 
         modelBuilder.Entity("SonkinRecipes.Server.Data.RecipeRow", b =>
@@ -120,6 +156,15 @@ partial class AppDbModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Users");
+            });
+
+        modelBuilder.Entity("SonkinRecipes.Server.Data.PhoneRow", b =>
+            {
+                b.HasOne("SonkinRecipes.Server.Data.UserRow", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
             });
 #pragma warning restore 612, 618
     }

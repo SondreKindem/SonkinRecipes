@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+    <RuntimeIdentifiers>android-arm64;android-x64</RuntimeIdentifiers>
+    <OutputType>Exe</OutputType>
+    <UseMaui>true</UseMaui>
+    <SingleProject>true</SingleProject>
+    <EnableDefaultCssItems>false</EnableDefaultCssItems>
+    <ApplicationTitle>Sonkin Recipes</ApplicationTitle>
+    <!-- Android sees an app with another id, or signed with another key, as a different app. -->
+    <ApplicationId>io.github.sondrekindem.sonkinrecipes</ApplicationId>
+    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <!-- One file that people can install themselves, instead of the bundle that Google Play wants. -->
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+  </PropertyGroup>
+
+  <!-- Real phones are arm64. Leaving out the emulator's half keeps the file small. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RuntimeIdentifiers Condition="'$(ForEmulator)' != 'true'">android-arm64</RuntimeIdentifiers>
+  </PropertyGroup>
+
+  <!-- Lets a computer look inside the web view, which the app's test needs. -->
+  <PropertyGroup Condition="'$(ForEmulator)' == 'true'">
+    <DefineConstants>$(DefineConstants);EMULATOR</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <MauiIcon Include="Resources/AppIcon/appicon.svg" ForegroundFile="Resources/AppIcon/appiconfg.svg" Color="#1d3fa0" />
+    <MauiSplashScreen Include="Resources/Splash/splash.svg" Color="#1d3fa0" BaseSize="128,128" />
+    <MauiAsset Include="../SonkinRecipes.Reading/Models/*.onnx;../SonkinRecipes.Reading/Models/*.txt" LogicalName="models/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" />
+    <PackageReference Include="Microsoft.Maui.Controls" />
+    <!-- RapidOcrNet brings this too, but without the build files that pack its native part into an Android app. -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" />
+    <ProjectReference Include="../SonkinRecipes.Reading/SonkinRecipes.Reading.csproj" />
+    <ProjectReference Include="../SonkinRecipes.UI/SonkinRecipes.UI.csproj" />
+  </ItemGroup>
+
+</Project>

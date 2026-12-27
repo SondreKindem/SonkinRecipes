@@ -11,6 +11,14 @@
             <span>Signed in as @User.Name</span>
             <button type="button" class="btn" @onclick="SignOut">Sign out</button>
         </div>
+        @if (Device is not null)
+        {
+            <div class="row between">
+                <span class="where">Connected to @Api.Server</span>
+                <button type="button" class="btn" @onclick="ChangeServer">Use another server</button>
+            </div>
+        }
+        <PhoneList CanConnect="Device is null" />
         @if (User.IsAdmin)
         {
             <ReadingSettingsForm />
@@ -71,6 +79,7 @@
 
 @code {
     [CascadingParameter] public required SignedInUser User { get; set; }
+    [CascadingParameter] public IDeviceApp? Device { get; set; }
 
     SignInSettings? _settings;
     string? _error;
@@ -82,7 +91,7 @@
         try
         {
             _settings = await Api.GetSignInSettings();
-            _settings.PublicUrl ??= Navigation.BaseUri.TrimEnd('/');
+            _settings.PublicUrl ??= Api.Server;
         }
         catch (ApiException e)
         {
@@ -107,11 +116,25 @@
         _busy = false;
     }
 
+    async Task ChangeServer()
+    {
+        try
+        {
+            await Api.Logout();
+        }
+        catch (ApiException)
+        {
+            // A server that is gone must not keep the app tied to it.
+        }
+        Device!.ForgetServer();
+    }
+
     async Task SignOut()
     {
         try
         {
             await Api.Logout();
+            Device?.SignedOut();
             await Session.Refresh();
             Navigation.NavigateTo("");
         }

@@ -10,6 +10,8 @@ namespace SonkinRecipes.Server.Auth;
 public static class Authentication
 {
     public const string AdminPolicy = "admin";
+    public const string PhoneClaim = "phone";
+    const string AnyScheme = "any";
     const string AdminClaim = "admin", MethodClaim = "method", ProviderMethod = "provider", PasswordMethod = "password";
 
     public static void AddSignIn(this IServiceCollection services)
@@ -17,9 +19,19 @@ public static class Authentication
         services.AddSingleton<SignInSettingsStore>();
         services.AddSingleton<SetupCode>();
         services.AddScoped<UserStore>();
+        services.AddScoped<PhoneStore>();
+        services.AddSingleton<PhoneCodes>();
         services.AddSingleton<IConfigureOptions<OpenIdConnectOptions>, OidcOptions>();
 
-        services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+        services.AddAuthentication(options =>
+            {
+                options.DefaultScheme = AnyScheme;
+                options.DefaultSignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+            })
+            // Browsers have a cookie. The Android app sends its own token.
+            .AddPolicyScheme(AnyScheme, null, options => options.ForwardDefaultSelector = http =>
+                PhoneAuthentication.TokenIn(http.Request) is null ? CookieAuthenticationDefaults.AuthenticationScheme : PhoneAuthentication.Scheme)
+            .AddScheme<AuthenticationSchemeOptions, PhoneAuthentication>(PhoneAuthentication.Scheme, null)
             .AddCookie(options =>
             {
                 options.Cookie.Name = "sonkin-recipes";
@@ -72,6 +84,11 @@ public static class Authentication
     }
 
     public static bool IsAdmin(this ClaimsPrincipal user) => user.HasClaim(c => c.Type == AdminClaim);
+
+    public static string UserId(this ClaimsPrincipal user) => user.FindFirstValue(ClaimTypes.NameIdentifier)!;
+
+    /// <summary>The phone this request comes from, or null for a browser.</summary>
+    public static string? PhoneId(this ClaimsPrincipal user) => user.FindFirstValue(PhoneClaim);
 
     public static bool CameFromProvider(this ClaimsPrincipal user) => user.HasClaim(MethodClaim, ProviderMethod);
 

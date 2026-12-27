@@ -81,6 +81,9 @@ html, body { height: 100%; margin: 0; }
 .note { display: grid; gap: 4px; padding: 10px 14px; border-radius: 10px; background: var(--soft); font-size: 14px; }
 .note code { font-size: 14px; overflow-wrap: anywhere; user-select: all; }
 
+.where { flex: 1 1 200px; overflow-wrap: anywhere; }
+.qr { width: 220px; max-width: 100%; aspect-ratio: 1; }
+
 /* Buttons */
 .app .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border: 1px solid var(--edge); border-radius: 22px; background: #fff; color: var(--deep); font-size: 16px; font-weight: 500; text-decoration: none; cursor: pointer; }
 .app .btn:hover:not(:disabled) { border-color: var(--blue); color: var(--blue); }
@@ -227,6 +230,6 @@ details > .form { padding-top: 10px; }
 }
 
 /* Before the app has started, and if it stops */
-#starting { display: grid; place-items: center; min-height: 60vh; margin: 0; color: #535c7c; font: 16px Inter, system-ui, sans-serif; }
+#starting { display: grid; place-items: center; min-height: 60vh; margin: 0; padding: 0 16px; text-align: center; color: #535c7c; font: 16px Inter, system-ui, sans-serif; }
 body:has(.app) #starting { display: none; }
 #blazor-error-ui { display: none; position: fixed; inset: auto 0 0; z-index: 9; padding: 14px 20px; background: #fdebe7; color: #14204a; font: 16px Inter, system-ui, sans-serif; }

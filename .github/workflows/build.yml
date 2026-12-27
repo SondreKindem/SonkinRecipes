@@ -19,6 +19,34 @@ jobs:
           global-json-file: global.json
       - run: dotnet test
 
+  # Builds the Android app and tries it on an emulator. The file is not kept, since it is not signed with a lasting key.
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        android: ["34", "37.0"]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - run: dotnet workload install maui-android
+      - run: dotnet build src/SonkinRecipes.App -t:InstallAndroidDependencies -p:AcceptAndroidSDKLicenses=true "-p:AndroidSdkDirectory=$ANDROID_HOME" "-p:JavaSdkDirectory=$JAVA_HOME_21_X64"
+      - run: dotnet publish src/SonkinRecipes.App -c Release -p:ForEmulator=true "-p:AndroidSdkDirectory=$ANDROID_HOME" "-p:JavaSdkDirectory=$JAVA_HOME_21_X64"
+      - name: Let the emulator use the processor directly
+        run: sudo chmod 666 /dev/kvm
+      - run: tests/app/run.sh "system-images;android-${{ matrix.android }};google_apis;x86_64" src/SonkinRecipes.App/bin/Release/net11.0-android/publish/*-Signed.apk app-test
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: app-test-android-${{ matrix.android }}
+          path: |
+            app-test
+            server.log
+            emulator.log
+
   # Builds the image for ordinary PCs and for ARM boards such as the Raspberry Pi.
   # Only a version tag, such as v0.1.0, publishes it.
   image:

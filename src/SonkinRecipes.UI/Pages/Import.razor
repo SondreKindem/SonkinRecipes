@@ -1,4 +1,5 @@
 @page "/import"
+@implements IDisposable
 @inject RecipeApi Api
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
@@ -20,9 +21,13 @@
             case Pictures:
                 <div class="file drop" @key="Pictures" @ref="_drop">
                     <b>@(_reading ? "Reading…" : _busy ? "Sending…" : "Choose pictures or screenshots")</b>
-                    <span class="sm">You can also drop them here or paste a screenshot. Several pictures become one recipe.</span>
+                    <span class="sm">@(Device is null ? "You can also drop them here or paste a screenshot." : "You can also share them to this app from your gallery.") Several pictures become one recipe.</span>
                     <InputFile OnChange="SendPictures" accept="image/*" multiple disabled="@_busy" aria-label="Choose pictures or screenshots" />
                 </div>
+                @if (Device is not null)
+                {
+                    <div><button type="button" class="btn" disabled="@_busy" @onclick="TakePhoto">Take a photo</button></div>
+                }
                 @if (_mode is not null)
                 {
                     <p class="note">@Privacy</p>
@@ -42,6 +47,10 @@
                 break;
         }
         <ErrorNote Message="@_error" />
+        @if (_error is not null && _shared is { Problem: null })
+        {
+            <div><button type="button" class="btn pri" disabled="@_busy" @onclick="SendShared">Try again with what you shared</button></div>
+        }
         <div><a class="txt" href="recipes/new">Write it yourself</a></div>
         @if (_waiting.Count > 0)
         {
@@ -67,6 +76,7 @@
 
     static readonly (string Way, string Label)[] Ways = [(Link, "Link"), (Pictures, "Picture"), (Text, "Text")];
 
+    [CascadingParameter] public IDeviceApp? Device { get; set; }
     [SupplyParameterFromQuery(Name = "from")] public string? From { get; set; }
 
     List<ImportSummary> _waiting = [];
@@ -75,6 +85,7 @@
     bool _busy, _reading, _listening;
     IPictureReader? _reader;
     ElementReference _drop;
+    SharedRecipe? _shared;
 
     string Privacy => _mode switch
     {
@@ -88,6 +99,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (Device is not null) Device.Shared += OnShared;
         if (From is Pictures or Text) _way = From;
         try
         {
@@ -100,6 +112,7 @@
         {
             _error = e.Message;
         }
+        await TakeShared();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -124,9 +137,45 @@
         if (way != Pictures) _listening = false;
     }
 
-    Task SendLink() => Send(() => Api.ImportLink(_url));
+    void OnShared() => _ = InvokeAsync(TakeShared);
 
-    Task SendText() => Send(() => Api.ImportText(_text));
+    /// <summary>Starts on what another app has shared, so nobody has to press anything here.</summary>
+    async Task TakeShared()
+    {
+        if (_busy || Device?.TakeShared() is not { } shared) return;
+        _shared = shared;
+        await SendShared();
+        StateHasChanged();
+    }
+
+    async Task SendShared()
+    {
+        var shared = _shared!;
+        if (shared.Problem is not null) _error = shared.Problem;
+        else if (shared.Pictures.Count > 0)
+        {
+            Switch(Pictures);
+            await Send(() => Start(shared.Pictures));
+        }
+        else if (SharedText.LinkIn(shared.Text) is { } link)
+        {
+            Switch(Link);
+            _url = link;
+            await SendLink();
+        }
+        else
+        {
+            Switch(Text);
+            _text = shared.Text ?? "";
+            await SendText();
+        }
+    }
+
+    Task TakePhoto() => Send(async () => await Device!.TakePhoto() is { } photo ? await Start([photo]) : null);
+
+    Task SendLink() => Send(async () => await Api.ImportLink(_url));
+
+    Task SendText() => Send(async () => await Api.ImportText(_text));
 
     Task SendPictures(InputFileChangeEventArgs e) => Send(async () =>
     {
@@ -134,8 +183,14 @@
         List<byte[]> pictures = [];
         foreach (var file in e.GetMultipleFiles(MaxPictures))
             pictures.Add(await BrowserPictures.Read(file, LongestSide) ?? throw new ApiException(BrowserPictures.CannotOpen));
-        return await Api.ImportPictures(pictures, await ReadHere(pictures));
+        return await Start(pictures);
     });
+
+    async Task<ImportDraft?> Start(List<byte[]> pictures)
+    {
+        if (pictures.Count > MaxPictures) throw new ApiException($"One recipe can have at most {MaxPictures} pictures.");
+        return await Api.ImportPictures(pictures, await ReadHere(pictures));
+    }
 
     /// <summary>Lets the device do the reading. When it cannot, the server gets the pictures without any text.</summary>
     async Task<List<SeenPicture>?> ReadHere(List<byte[]> pictures)
@@ -159,14 +214,15 @@
         }
     }
 
-    async Task Send(Func<Task<ImportDraft>> start)
+    /// <param name="start">Returns null when the person changed their mind.</param>
+    async Task Send(Func<Task<ImportDraft?>> start)
     {
         if (_busy) return;
         _busy = true;
         _error = null;
         try
         {
-            Navigation.NavigateTo($"import/{(await start()).Id}");
+            if (await start() is { } import) Navigation.NavigateTo($"import/{import.Id}");
         }
         catch (ApiException e)
         {
@@ -188,4 +244,9 @@
         ImportStates.Failed => "Could not be read",
         _ => "Ready to check",
     };
+
+    public void Dispose()
+    {
+        if (Device is not null) Device.Shared -= OnShared;
+    }
 }

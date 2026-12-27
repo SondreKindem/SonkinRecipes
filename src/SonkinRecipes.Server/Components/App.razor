@@ -17,6 +17,12 @@
     <p id="starting" role="status">Opening your recipes…</p>
     <Routes @rendermode="ClientOnly" />
     <div id="blazor-error-ui">Something went wrong. <a href="">Reload the page</a></div>
+    <script>
+        // Browsers leave out crypto.subtle on plain http:// addresses at home, and .NET then refuses to start. It only checks that it is there.
+        if (!crypto.subtle) Object.defineProperty(crypto, "subtle", { value: {} });
+        // .NET also refuses browsers from before 2025, such as Chrome before version 137. The text is hidden once the pages have started.
+        addEventListener("unhandledrejection", () => document.getElementById("starting").textContent = "This page could not start. Update your browser, then try again.");
+    </script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>
 

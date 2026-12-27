@@ -1,0 +1,62 @@
+@using System.Globalization
+@inject RecipeApi Api
+
+<section class="stack">
+    <h2>Android app</h2>
+    @if (_phones is { Count: > 0 })
+    {
+        <ul class="waiting">
+            @foreach (var phone in _phones)
+            {
+                <li @key="phone.Id">
+                    <span><b>@phone.Name</b><span class="sm">@(phone.IsThisOne ? "This phone" : $"Last used {phone.LastUsedAt.ToLocalTime().ToString("d MMMM yyyy", CultureInfo.InvariantCulture)}")</span></span>
+                    @if (!phone.IsThisOne)
+                    {
+                        <button type="button" class="btn" aria-label="Sign out @phone.Name" @onclick="() => Remove(phone)">Sign out</button>
+                    }
+                </li>
+            }
+        </ul>
+    }
+    @if (CanConnect)
+    {
+        if (_showCode)
+        {
+            <p>Point the phone's camera at this code and open the link. The app has to be installed on the phone first.</p>
+            <img class="qr" src="api/phones/connect.svg" alt="Code that connects the app to this server" />
+            <p class="sm">You can also type this server's address in the app.</p>
+        }
+        else
+        {
+            <div><button type="button" class="btn" @onclick="() => _showCode = true">Connect a phone</button></div>
+        }
+    }
+    <ErrorNote Message="@_error" />
+</section>
+
+@code {
+    /// <summary>Whether to offer the code, which is of no use on the phone itself.</summary>
+    [Parameter] public bool CanConnect { get; set; }
+
+    List<ConnectedPhone>? _phones;
+    string? _error;
+    bool _showCode;
+
+    protected override Task OnInitializedAsync() => Load();
+
+    Task Remove(ConnectedPhone phone) => Load(phone.Id);
+
+    async Task Load(string? remove = null)
+    {
+        try
+        {
+            if (remove is not null) await Api.RemovePhone(remove);
+            _phones = await Api.ListPhones();
+            _error = null;
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+    }
+}

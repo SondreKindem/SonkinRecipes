@@ -28,8 +28,18 @@
                 <div class="wrap"><div class="panel">
                     <h1>The server is not answering</h1>
                     <p>@_error</p>
-                    <div><button type="button" class="btn pri" @onclick="Load">Try again</button></div>
+                    <div class="row">
+                        <button type="button" class="btn pri" @onclick="Load">Try again</button>
+                        @if (Device is not null)
+                        {
+                            <button type="button" class="btn" @onclick="Device.ForgetServer">Use another server</button>
+                        }
+                    </div>
                 </div></div>
+            }
+            else if (Session.Current is not null && Device is not null)
+            {
+                <DeviceSignIn Device="Device" />
             }
             else if (Session.Current is { SetupNeeded: true })
             {
@@ -44,6 +54,8 @@
 </div>
 
 @code {
+    [CascadingParameter] public IDeviceApp? Device { get; set; }
+
     string? _error;
 
     protected override async Task OnInitializedAsync()

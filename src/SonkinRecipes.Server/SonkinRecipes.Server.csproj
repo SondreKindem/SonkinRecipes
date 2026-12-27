@@ -15,6 +15,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <PackageReference Include="QRCoder" />
     <ProjectReference Include="../SonkinRecipes.Reading/SonkinRecipes.Reading.csproj" />
     <ProjectReference Include="../SonkinRecipes.Web/SonkinRecipes.Web.csproj" />
   </ItemGroup>

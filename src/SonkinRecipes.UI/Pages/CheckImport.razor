@@ -37,7 +37,8 @@
                         <div class="sheets">
                             @foreach (var image in Originals)
                             {
-                                <a href="@UrlOf(image.Id)" target="_blank" title="Open the whole picture"><img class="paper" src="@UrlOf(image.Id)" alt="The original" /></a>
+                                @* The app opens it in the phone's picture viewer, which it can only do for a link that stays in the page. *@
+                                <a href="@UrlOf(image.Id)" target="@(Device is null ? "_blank" : "_top")" title="Open the whole picture"><img class="paper" src="@UrlOf(image.Id)" alt="The original" /></a>
                             }
                             @if (Originals.Count == 0)
                             {
@@ -121,6 +122,7 @@ else
 }
 
 @code {
+    [CascadingParameter] public IDeviceApp? Device { get; set; }
     [Parameter] public required string Id { get; set; }
 
     readonly CancellationTokenSource _leaving = new();

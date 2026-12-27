@@ -2,7 +2,7 @@
 
 A self-hosted home for your recipes. One household shares one collection, and a recipe can be anything from a full list of ingredients and steps to a single sentence.
 
-This is the first working version. You can add, edit, read, search and tag recipes in the browser, and import them from websites, photos, screenshots and text. The Android app, menus and week plans come next.
+This is the first working version. You can add, edit, read, search and tag recipes in the browser, and import them from websites, photos, screenshots and text. It needs a browser from the middle of 2025 or newer. There is an Android app that connects to your server. Menus and week plans come next.
 
 ## Run it
 
@@ -52,6 +52,17 @@ Everyone the provider lets in gets an account the first time they sign in. Two o
 
 Once you have signed in through the provider as an admin, you can turn password sign-in off. If the provider later breaks, start the server with `ForcePasswordSignIn=true` to get back in with the first admin's password.
 
+## Use the Android app
+
+The app shows the recipes on your server, and other apps can share links, photos and screenshots to it. It needs Android 7 or newer and a connection to the server. There is no ready-made download yet, so [build it](#build-the-android-app) and install the file on your phone.
+
+1. Type the server's address in the app. You can also press **Connect a phone** under **Settings** on a computer, and point the phone's camera at the code.
+2. Press **Sign in with the browser**. You sign in on your own server the way you always do, with Pocket ID or a password, and then let the app in.
+
+Each phone has a sign-in of its own. You can see your phones under **Settings** and sign one out if you lose it. A phone that has not been used for 90 days has to sign in again.
+
+The app reads the text in photos on the phone itself, unless you have chosen an AI model for that. If the phone cannot do it, the server does.
+
 ## Use HTTPS
 
 Put a reverse proxy such as Caddy, Traefik or nginx in front of port 8080. It has to pass on the original host name. Caddy and Traefik do this on their own, and nginx needs `proxy_set_header Host $host;`. nginx also refuses uploads above 1 MB until you set `client_max_body_size 160m;`. Then set **Address of this server** to the `https://` address.
@@ -84,6 +95,7 @@ dotnet test
 | `src/SonkinRecipes.Core` | The recipe format, its rules, and finding ingredients, amounts and steps in text |
 | `src/SonkinRecipes.Reading` | Text recognition in pictures, for the server and the Android app |
 | `src/SonkinRecipes.UI` | All screens, in Blazor, kept separate so the Android app can use them too |
+| `src/SonkinRecipes.App` | The Android app, which shows those screens and adds sharing, the camera and sign-in through the browser |
 | `src/SonkinRecipes.Web` | Runs the screens in the browser, and has the browser's own text recognition |
 | `src/SonkinRecipes.Server` | The API, sign-in, imports, and SQLite storage |
 
@@ -92,5 +104,18 @@ After changing a table in `Data/AppDb.cs`, add a migration:
 ```sh
 dotnet ef migrations add NameOfTheChange -p src/SonkinRecipes.Server -o Data/Migrations
 ```
+
+### Build the Android app
+
+The app is not part of the solution file, so nobody needs the Android tools to work on the server. For the app you also need JDK 21 and the Android SDK:
+
+```sh
+dotnet workload install maui-android
+dotnet build src/SonkinRecipes.App -t:InstallAndroidDependencies -p:AcceptAndroidSDKLicenses=true \
+  -p:AndroidSdkDirectory=$HOME/android-sdk -p:JavaSdkDirectory=$HOME/android-jdk
+dotnet publish src/SonkinRecipes.App -c Release -p:AndroidSdkDirectory=$HOME/android-sdk -p:JavaSdkDirectory=$HOME/android-jdk
+```
+
+The file to install ends in `-Signed.apk`, under `src/SonkinRecipes.App/bin/Release/net11.0-android/publish`. It is signed with a key that was made on your computer. Android only installs an update that is signed with the same key, so [use a key of your own](https://learn.microsoft.com/dotnet/maui/android/deployment/publish-cli) if you build on more than one computer. Release files are for arm64 phones. Add `-p:ForEmulator=true` to run one on an emulator too.
 
 The fonts, Familjen Grotesk and Inter, are included under the SIL Open Font License. The text recognition models come from PaddleOCR under the Apache License 2.0. ONNX Runtime Web is included under the MIT License. See [Models](src/SonkinRecipes.Reading/Models/README.md).

@@ -1,0 +1,50 @@
+@page "/let-app-in"
+@inject RecipeApi Api
+@inject NavigationManager Navigation
+
+@* The app opens this in the phone's browser. Whoever is not signed in there yet does that first. *@
+<PageTitle>Sign in to the app</PageTitle>
+<div class="wrap">
+    <div class="panel narrow">
+        @if (_done is not null)
+        {
+            <h1>You are signed in</h1>
+            <p>You can go back to the app now.</p>
+            <div><a class="btn pri" href="@_done">Open the app</a></div>
+        }
+        else
+        {
+            <h1>Let the app in?</h1>
+            <p>The Sonkin Recipes app on <b>@(Phone ?? "this phone")</b> will be signed in as <b>@User.Name</b>.</p>
+            <p class="note">Only do this if you just pressed the sign-in button in the app.</p>
+            <ErrorNote Message="@_error" />
+            <div><button type="button" class="btn pri" disabled="@_busy" @onclick="Allow">Let the app in</button></div>
+        }
+    </div>
+</div>
+
+@code {
+    [CascadingParameter] public required SignedInUser User { get; set; }
+    [SupplyParameterFromQuery(Name = "challenge")] public string? Challenge { get; set; }
+    [SupplyParameterFromQuery(Name = "phone")] public string? Phone { get; set; }
+
+    string? _error, _done;
+    bool _busy;
+
+    async Task Allow()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            var code = await Api.GetPhoneCode(new(Challenge ?? "", Phone ?? ""));
+            _done = $"{AppLinks.SignedIn}?code={Uri.EscapeDataString(code)}";
+            Navigation.NavigateTo(_done);
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+        _busy = false;
+    }
+}
