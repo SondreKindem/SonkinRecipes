@@ -89,18 +89,24 @@ public sealed class ImportReader(PageFetcher pages, AiReader ai, ReadingSettings
         var source = draft.Recipe.Source!;
         source.OriginalText = seen.Count == 0 ? null : string.Join("\n\n", blocks.Select(b => string.Join('\n', b.Lines.Select(l => l.Text))));
 
+        var found = RecipeText.Read(blocks);
         if (ReadingModes.UsesAi(mode))
         {
             if (await TryAi(null, pictures.Select(p => p.Item2).ToList(), cancel) is { } read)
             {
-                Take(draft, read.Recipe, source);
                 draft.Checks = PictureChecks.Compare(read.Recipe, read.Unsure, seen);
+                if (PictureChecks.MissesMost(read.Recipe, draft.Checks, found))
+                {
+                    read.Recipe.Ingredients = found.Recipe.Ingredients;
+                    draft.Checks = PictureChecks.Of(found);
+                    draft.Notice = "The AI model skipped much of the ingredient list, so the list comes from the light text recognition.";
+                }
+                Take(draft, read.Recipe, source);
                 return;
             }
             draft.Notice = AiFailed;
         }
 
-        var found = RecipeText.Read(blocks);
         Take(draft, found.Recipe, source);
         draft.Checks = PictureChecks.Of(found);
         if (seen.Count == 0) draft.Notice += NoText;

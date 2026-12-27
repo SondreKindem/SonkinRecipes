@@ -199,7 +199,7 @@ public sealed class ImportApiTests : IDisposable
         _web.Answer = _ => Chat("""
             Here you go:
             ```json
-            {"title": "Havrepannekaker", "servings": 3, "ingredients": [{"name": "RØRE", "lines": ["3 egg", "3 ½ dl havregryn", "2 kg gulrøtter"]}], "steps": ["Stek."], "unsure": []}
+            {"title": "Havrepannekaker", "servings": 3, "ingredients": [{"name": "RØRE", "lines": ["3 egg", "3 ½ dl havregryn", "2 kg gulrøtter", "½ ts salt", "1 boks kesam"]}], "steps": ["Stek."], "unsure": []}
             ```
             """);
 
@@ -214,6 +214,18 @@ public sealed class ImportApiTests : IDisposable
         Assert.Equal("http://ollama:11434/v1/chat/completions", request.RequestUri!.AbsoluteUri);
         Assert.Equal("Bearer secret-key", request.Headers.Authorization!.ToString());
         Assert.Contains("data:image/jpeg;base64,", body);
+    }
+
+    [Fact]
+    public async Task A_model_that_skips_the_ingredients_gets_help()
+    {
+        var browser = await Admin();
+        (await browser.PutAsJsonAsync("/api/settings/reading", new ReadingSettings { Mode = ReadingModes.LocalAi, AiAddress = "http://ollama/v1", AiModel = "m" })).EnsureSuccessStatusCode();
+        _web.Answer = _ => Chat("""{"title": "Havrepannekaker", "ingredients": [{"name": null, "lines": ["1 dl milk"]}], "steps": [{"name": null, "lines": ["1. Kjør alt glatt.", "2. Stek."]}]}""");
+        var draft = await Finish(browser, await browser.PostAsync("/api/imports/pictures", Upload(Page())));
+        Assert.Equal(6, draft.Recipe.Ingredients!.Sum(g => g.Items.Count));
+        Assert.Equal("Kjør alt glatt.", draft.Recipe.Steps![0].Items[0].Text);
+        Assert.Contains("skipped much", draft.Notice);
     }
 
     [Fact]

@@ -5,9 +5,15 @@ namespace SonkinRecipes.Server.Import;
 /// <summary>Finds the place in the picture for each ingredient line, and the lines that need a second look.</summary>
 public static class PictureChecks
 {
+    const string NotThere = "This line was not found in the picture. Check that it is really there.";
+
     public static List<LineCheck> Of(TextRecipe found) => found.Lines
         .SelectMany((lines, group) => lines.Select((line, item) => new LineCheck(group, item, AmountCheck.Problem(line), line.Area)))
         .Where(c => c.Message is not null || c.Area is not null).ToList();
+
+    /// <summary>Whether a model skipped most of the list, which small ones sometimes do.</summary>
+    public static bool MissesMost(Recipe read, List<LineCheck> checks, TextRecipe found) =>
+        ((read.Ingredients?.Sum(g => g.Items.Count) ?? 0) - checks.Count(c => c.Message == NotThere)) * 2 < found.Lines.Sum(g => g.Count);
 
     /// <summary>
     /// An AI model can make up a line that looks right. The light text recognition has no imagination, so a line
@@ -27,7 +33,7 @@ public static class PictureChecks
                 if (match.Line is null || match.Alike < .55)
                 {
                     match = default;
-                    message = "This line was not found in the picture. Check that it is really there.";
+                    message = NotThere;
                 }
                 else
                 {

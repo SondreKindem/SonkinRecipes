@@ -10,6 +10,8 @@ COPY src/SonkinRecipes.Server/*.csproj src/SonkinRecipes.Server/
 RUN dotnet restore src/SonkinRecipes.Server
 COPY src src
 RUN dotnet publish src/SonkinRecipes.Server --no-restore -o /app -p:UseAppHost=false && mkdir /data
+# The text recognition brings native files for every kind of computer. The image only runs on these.
+RUN find /app/runtimes -mindepth 1 -maxdepth 1 ! -name linux-x64 ! -name linux-arm64 ! -name linux ! -name unix -exec rm -r {} +
 
 FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
