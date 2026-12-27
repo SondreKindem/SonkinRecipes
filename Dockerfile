@@ -17,12 +17,16 @@ RUN find /app/runtimes -mindepth 1 -maxdepth 1 ! -name linux-x64 ! -name linux-a
 # Runs the AI models that the server can download. This one comes for the processor that the image is made for.
 FROM ghcr.io/ggml-org/llama.cpp:server-b13728@sha256:997afcc08f53e946733e60c3677171103c47cd0d588b68375f30eca3978a5647 AS llama
 
+# Only the program and its libraries. Release packages take their copy from here too.
+FROM scratch AS llama-files
+COPY --from=llama /app /
+COPY --from=llama /usr/lib/*-linux-gnu/libgomp.so.1 /
+
 FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
 COPY --from=build --chown=$APP_UID /data /data
 COPY --from=build /app .
-COPY --from=llama /app /llama
-COPY --from=llama /usr/lib/*-linux-gnu/libgomp.so.1 /llama/
+COPY --from=llama-files / /llama
 ENV DataPath=/data
 USER $APP_UID
 VOLUME /data
