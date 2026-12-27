@@ -42,13 +42,13 @@ public sealed class LlamaServer(IConfiguration configuration, ILogger<LlamaServe
 
     public bool CanRun => _program is not null;
 
-    /// <summary>The Docker image has the program in /llama. Elsewhere it is found on the PATH.</summary>
+    /// <summary>The Docker image has the program in /llama, and release packages have it beside the server. Elsewhere it is found on the PATH.</summary>
     static string? FindProgram(string? chosen)
     {
         if (!string.IsNullOrWhiteSpace(chosen)) return File.Exists(chosen) ? Path.GetFullPath(chosen) : null;
         var name = OperatingSystem.IsWindows() ? "llama-server.exe" : "llama-server";
         return (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
-            .Prepend("/llama").Select(folder => Path.Combine(folder, name)).FirstOrDefault(File.Exists);
+            .Prepend("/llama").Prepend(Path.Combine(AppContext.BaseDirectory, "llama")).Select(folder => Path.Combine(folder, name)).FirstOrDefault(File.Exists);
     }
 
     public async Task<string> Copy(string model, string vision, byte[] jpeg, CancellationToken cancel)

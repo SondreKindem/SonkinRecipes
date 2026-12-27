@@ -73,7 +73,7 @@ Once you have signed in through the provider as an admin, you can turn password 
 
 ## Use the Android app
 
-The app shows the recipes on your server, and other apps can share links, photos and screenshots to it. It needs Android 7 or newer and a connection to the server. There is no ready-made download yet, so [build it](#build-the-android-app) and install the file on your phone.
+The app shows the recipes on your server, and other apps can share links, photos and screenshots to it. It needs Android 7 or newer and a connection to the server. Download `sonkin-recipes.apk` from the [latest release](https://github.com/SondreKindem/SonkinRecipes/releases/latest) and open it on your phone, or [build it](#build-the-android-app) yourself.
 
 1. Type the server's address in the app. You can also press **Connect a phone** under **Settings** on a computer, and point the phone's camera at the code.
 2. Press **Sign in with the browser**. You sign in on your own server the way you always do, with Pocket ID or a password, and then let the app in.
@@ -92,7 +92,7 @@ Put a reverse proxy such as Caddy, Traefik or nginx in front of port 8080. It ha
 | --- | --- |
 | `DataPath` | Folder for all data. `/data` in the container. |
 | `SetupCode` | Sets the setup code yourself, instead of reading it from the log. |
-| `LlamaServerPath` | Where the `llama-server` program is, for the AI model inside this server. The image has it. Without the image, a `llama-server` on the `PATH` is found too. |
+| `LlamaServerPath` | Where the `llama-server` program is, for the AI model inside this server. The image and the release packages have it. Without those, a `llama-server` on the `PATH` is found too. |
 | `ForcePasswordSignIn` | `true` allows password sign-in whatever the settings page says. |
 
 ## Back up
@@ -137,5 +137,25 @@ dotnet publish src/SonkinRecipes.App -c Release -p:AndroidSdkDirectory=$HOME/and
 ```
 
 The file to install ends in `-Signed.apk`, under `src/SonkinRecipes.App/bin/Release/net11.0-android/publish`. It is signed with a key that was made on your computer. Android only installs an update that is signed with the same key, so [use a key of your own](https://learn.microsoft.com/dotnet/maui/android/deployment/publish-cli) if you build on more than one computer. Release files are for arm64 phones. Add `-p:ForEmulator=true` to run one on an emulator too.
+
+### Make a release
+
+Push a tag that starts with `v`:
+
+```sh
+git tag v0.3.0
+git push origin v0.3.0
+```
+
+GitHub then tests and builds everything, and makes a [release](https://github.com/SondreKindem/SonkinRecipes/releases) with the Android app and the server for `linux-x64` and `linux-arm64`. The server packages have .NET and `llama-server` in them. They need Debian 13 or something as new, with `libgomp1`, `libicu` and `libssl` installed. The Docker image goes to `ghcr.io/sondrekindem/sonkinrecipes`. A tag with a suffix, such as `v0.3.0-rc.1`, makes a pre-release, which does not count as the latest version.
+
+The app gets its version from the tag. Give each release a higher number than the one before, since Android refuses to go back.
+
+The app is signed with a key that only the repository's secrets have. Before the first release, add these two under **Settings > Secrets and variables > Actions**:
+
+| Secret | What it is |
+| --- | --- |
+| `ANDROID_KEYSTORE` | The keystore file as text, from `base64 -w0 sonkin-recipes.keystore` |
+| `ANDROID_KEYSTORE_PASSWORD` | Its password. The key inside is called `sonkinrecipes` and has the same password. |
 
 The fonts, Familjen Grotesk and Inter, are included under the SIL Open Font License. The text recognition models come from PaddleOCR under the Apache License 2.0. ONNX Runtime Web is included under the MIT License. See [Models](src/SonkinRecipes.Reading/Models/README.md).
