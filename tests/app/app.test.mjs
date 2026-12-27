@@ -20,12 +20,14 @@ function shoot(name) {
 
 /** Runs a script in a page that is open on the phone, found by the socket that Android opens for looking into it. */
 async function run(socket, script) {
-  adb('forward', 'tcp:9222', `localabstract:${socket}`);
-  const pages = await (await fetch('http://localhost:9222/json')).json();
-  const page = pages.find(p => p.type === 'page' && p.webSocketDebuggerUrl);
-  if (!page) throw new Error(`No page in ${socket}`);
-  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  // A new port each time, because fetch keeps connections open, and they would still lead to the page before this one.
+  const port = adb('forward', 'tcp:0', `localabstract:${socket}`);
+  let ws;
   try {
+    const pages = await (await fetch(`http://localhost:${port}/json`)).json();
+    const page = pages.find(p => p.type === 'page' && p.webSocketDebuggerUrl);
+    if (!page) throw new Error(`No page in ${socket}`);
+    ws = new WebSocket(page.webSocketDebuggerUrl);
     await new Promise((done, fail) => { ws.onopen = done; ws.onerror = () => fail(new Error('No connection to the page')); });
     const answer = new Promise(done => ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id === 1) done(m); });
     ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: script, awaitPromise: true, returnByValue: true, userGesture: true } }));
@@ -33,7 +35,8 @@ async function run(socket, script) {
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
     return result.result.value;
   } finally {
-    ws.close();
+    ws?.close();
+    adb('forward', '--remove', `tcp:${port}`);
   }
 }
 const inApp = script => run(`webview_devtools_remote_${sh(`pidof ${APP}`)}`, script);
@@ -144,7 +147,9 @@ const steps = {
     adb('push', PICTURE, '/sdcard/Pictures/page.png');
     sh('content call --uri content://media --method scan_volume --arg external_primary');
     const id = await until('the picture in the gallery', () => sh('content query --uri content://media/external/images/media --projection _id').match(/_id=(\d+)/)?.[1]);
-    sh(`am start -W -n ${activity} -a android.intent.action.SEND -t image/png --grant-read-uri-permission --eu android.intent.extra.STREAM content://media/external/images/media/${id}`);
+    const picture = `content://media/external/images/media/${id}`;
+    // An app that shares a picture lets this one read it. This command only does that for the address in -d.
+    sh(`am start -W -n ${activity} -a android.intent.action.SEND -d ${picture} -t image/png --grant-read-uri-permission --eu android.intent.extra.STREAM ${picture}`);
     await sees(inApp, 'Check the recipe', 120);
     const log = adb('logcat', '-d', '-s', 'SonkinRecipes');
     if (!/Read \d+ lines in 1 pictures on this phone/.test(log)) throw new Error(`The phone did not read it:\n${log}`);
