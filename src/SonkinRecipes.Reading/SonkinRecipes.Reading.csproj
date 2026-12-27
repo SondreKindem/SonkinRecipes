@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Update="Models/*.onnx;Models/*.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Its build files would copy larger models than the ones in the Models folder. -->
+    <PackageReference Include="RapidOcrNet" ExcludeAssets="build;buildTransitive" />
+    <ProjectReference Include="../SonkinRecipes.Core/SonkinRecipes.Core.csproj" />
+  </ItemGroup>
+
+</Project>

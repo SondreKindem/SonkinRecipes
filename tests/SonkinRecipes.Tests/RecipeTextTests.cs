@@ -82,6 +82,20 @@ public class RecipeTextTests
         Assert.False(recipe.HasStructure());
     }
 
+    [Fact]
+    public void Steps_in_a_picture_are_found_when_their_full_stops_are_not()
+    {
+        static TextBlock Block(params string[] lines) => new(lines.Select(l => new TextLine(l) { Height = 20 }).ToList());
+        var recipe = RecipeText.Read(
+        [
+            Block("2 gulrøtter", "3 ss olje", "pepper etter smak"),
+            Block("Ha alle ingrediensene i en bakebolle", "og bland godt. La røren stå og svelle.", "2 Lag dressingen. Den blir søt eller syrlig,", "avhengig av yoghurten.", "3 Varm oljen i en stekepanne på middels varme."),
+        ]).Recipe;
+        Assert.Equal(3, Lines(recipe).Count);
+        Assert.Equal(3, Steps(recipe).Count);
+        Assert.StartsWith("Lag dressingen.", Steps(recipe)[1]);
+    }
+
     [Theory]
     [InlineData("Tid: 20 minutter Porsjoner: 2", 20, 2)]
     [InlineData("1 t 30 min", 90, null)]

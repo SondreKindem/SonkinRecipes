@@ -42,6 +42,7 @@ public sealed class ImportRunner(ImportStore store, ImportReader reader, ILogger
             {
                 await reader.Read(draft, work.Token);
                 draft.State = ImportStates.Ready;
+                draft.Seen = null;
             }
             catch (ImportException e)
             {

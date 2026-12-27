@@ -57,7 +57,7 @@ public sealed partial class AiReader(HttpMessageHandler handler) : IDisposable
         patience.CancelAfter(TimeSpan.FromSeconds(80));
         try
         {
-            var picture = Path.Combine(AppContext.BaseDirectory, "Models", "test-picture.png");
+            var picture = Path.Combine(AppContext.BaseDirectory, "Import", "test-picture.png");
             var reply = await Ask(settings, new()
             {
                 ["messages"] = new JsonArray(new JsonObject

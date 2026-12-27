@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -173,6 +174,59 @@ public sealed class ImportApiTests : IDisposable
         Assert.NotNull(draft.Notice);
         Assert.Single(draft.Recipe.Images!);
         Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsJsonAsync($"/api/imports/{draft.Id}/save", draft.Recipe, RecipeJson.Options)).StatusCode);
+    }
+
+    static MultipartFormDataContent UploadWith(string seen)
+    {
+        var form = Upload(Page());
+        form.Add(new StringContent(seen), "seen");
+        return form;
+    }
+
+    static string Seen(params string[] lines) => JsonSerializer.Serialize(new List<SeenPicture>
+    {
+        new(1000, 1000, lines.Select((l, i) => new SeenLine(l,
+            [new(100, 100 + i * 30), new(400, 100 + i * 30), new(400, 120 + i * 30), new(100, 120 + i * 30)], 1)).ToList()),
+    }, RecipeJson.Options);
+
+    [Theory]
+    [InlineData(ReadingModes.Text)]
+    [InlineData(ReadingModes.Off)]
+    public async Task Text_that_a_device_has_read_is_used_as_it_is(string mode)
+    {
+        var browser = await Admin();
+        (await browser.PutAsJsonAsync("/api/settings/reading", new ReadingSettings { Mode = mode })).EnsureSuccessStatusCode();
+        var draft = await Finish(browser, await browser.PostAsync("/api/imports/pictures", UploadWith(Seen("5 epler", "2 dl sukker", "Wa ts kanel"))));
+        Assert.Equal(["5 epler", "2 dl sukker", "Wa ts kanel"], draft.Recipe.Ingredients!.Single().Items.Select(i => i.Text));
+        Assert.NotNull(draft.Checks.Single(c => c.Item == 2).Message);
+        Assert.Equal(.1, draft.Checks[0].Area!.X, 3);
+        Assert.Null(draft.Seen);
+        Assert.Null(draft.Notice);
+    }
+
+    [Theory]
+    [InlineData("nonsense")]
+    [InlineData("[]")]
+    [InlineData("[null]")]
+    [InlineData("""[{"width":0,"height":10,"lines":[]}]""")]
+    [InlineData("""[{"width":10,"height":10,"lines":[{"text":"1 egg","corners":[],"startScore":1}]}]""")]
+    [InlineData("""[{"width":10,"height":10,"lines":[null]}]""")]
+    public async Task The_server_reads_the_picture_when_the_text_from_a_device_is_no_good(string seen)
+    {
+        var browser = await Admin();
+        var draft = await Finish(browser, await browser.PostAsync("/api/imports/pictures", UploadWith(seen)));
+        Assert.Equal("Havrepannekaker", draft.Recipe.Title);
+    }
+
+    [Fact]
+    public async Task Browsers_only_read_pictures_when_an_admin_says_so()
+    {
+        var browser = await Admin();
+        Assert.False((await browser.GetFromJsonAsync<ReadingInfo>("/api/imports/reading", RecipeJson.Options))!.InBrowser);
+        (await browser.PutAsJsonAsync("/api/settings/reading", new ReadingSettings { InBrowser = true })).EnsureSuccessStatusCode();
+        Assert.True((await browser.GetFromJsonAsync<ReadingInfo>("/api/imports/reading", RecipeJson.Options))!.InBrowser);
+        Assert.Equal(HttpStatusCode.OK, (await browser.GetAsync("/api/imports/models/PP-OCRv6_det_tiny.onnx")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await browser.GetAsync("/api/imports/models/..%2Fappsettings.json")).StatusCode);
     }
 
     [Fact]

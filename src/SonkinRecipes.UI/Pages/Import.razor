@@ -2,6 +2,8 @@
 @inject RecipeApi Api
 @inject NavigationManager Navigation
 @inject IJSRuntime JS
+@inject IEnumerable<IPictureReader> Readers
+@inject ILogger<Import> Logger
 
 <PageTitle>Add a recipe</PageTitle>
 <div class="wrap">
@@ -17,7 +19,7 @@
         {
             case Pictures:
                 <div class="file drop" @key="Pictures" @ref="_drop">
-                    <b>@(_busy ? "Sending…" : "Choose pictures or screenshots")</b>
+                    <b>@(_reading ? "Reading…" : _busy ? "Sending…" : "Choose pictures or screenshots")</b>
                     <span class="sm">You can also drop them here or paste a screenshot. Several pictures become one recipe.</span>
                     <InputFile OnChange="SendPictures" accept="image/*" multiple disabled="@_busy" aria-label="Choose pictures or screenshots" />
                 </div>
@@ -70,13 +72,16 @@
     List<ImportSummary> _waiting = [];
     string _way = Link, _url = "", _text = "";
     string? _mode, _error;
-    bool _busy, _listening;
+    bool _busy, _reading, _listening;
+    IPictureReader? _reader;
     ElementReference _drop;
 
     string Privacy => _mode switch
     {
         ReadingModes.HostedAi => "Pictures are sent to the AI service that this server's admin has chosen.",
         ReadingModes.LocalAi => "Pictures are read by an AI model that belongs to this server. They are not sent to anyone else. It can take some minutes.",
+        _ when _reader is { IsBrowser: true } => "Pictures are read in this browser, and then kept on this server with the recipe. The first time, about 10 MB is downloaded. Printed text works best.",
+        _ when _reader is not null => "Pictures are read on this device, and then kept on your server with the recipe. Printed text works best.",
         ReadingModes.Off => "This server keeps your pictures but does not read them. You fill in the recipe yourself, with the picture beside you.",
         _ => "Pictures are read on this server and are not sent anywhere else. Printed text works best.",
     };
@@ -86,7 +91,9 @@
         if (From is Pictures or Text) _way = From;
         try
         {
-            _mode = (await Api.GetReadingInfo()).Mode;
+            var info = await Api.GetReadingInfo();
+            _reader = Readers.FirstOrDefault(r => !r.IsBrowser || info.InBrowser);
+            _mode = info.Mode;
             _waiting = await Api.ListImports();
         }
         catch (ApiException e)
@@ -127,8 +134,30 @@
         List<byte[]> pictures = [];
         foreach (var file in e.GetMultipleFiles(MaxPictures))
             pictures.Add(await BrowserPictures.Read(file, LongestSide) ?? throw new ApiException(BrowserPictures.CannotOpen));
-        return await Api.ImportPictures(pictures);
+        return await Api.ImportPictures(pictures, await ReadHere(pictures));
     });
+
+    /// <summary>Lets the device do the reading. When it cannot, the server gets the pictures without any text.</summary>
+    async Task<List<SeenPicture>?> ReadHere(List<byte[]> pictures)
+    {
+        if (_reader is null) return null;
+        _reading = true;
+        StateHasChanged();
+        try
+        {
+            return await _reader.Read(pictures, CancellationToken.None);
+        }
+        catch (Exception e)
+        {
+            // Memory, an old browser, a lost connection: whatever it was, the import can go on.
+            Logger.LogWarning(e, "This device could not read the pictures.");
+            return null;
+        }
+        finally
+        {
+            _reading = false;
+        }
+    }
 
     async Task Send(Func<Task<ImportDraft>> start)
     {

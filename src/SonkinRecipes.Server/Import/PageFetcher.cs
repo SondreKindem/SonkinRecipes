@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Text;
 using AngleSharp.Html.Dom;
 using AngleSharp.Html.Parser;
+using SonkinRecipes.Core;
 
 namespace SonkinRecipes.Server.Import;
 

@@ -59,10 +59,11 @@ public sealed class RecipeApi(HttpClient http)
     public Task<ImportDraft> ImportLink(string url) => Read<ImportDraft>(HttpMethod.Post, "api/imports/link", Json(new LinkImport(url)));
     public Task<ImportDraft> ImportText(string text) => Read<ImportDraft>(HttpMethod.Post, "api/imports/text", Json(new TextImport(text)));
 
-    public Task<ImportDraft> ImportPictures(IEnumerable<byte[]> pictures)
+    public Task<ImportDraft> ImportPictures(IEnumerable<byte[]> pictures, List<SeenPicture>? seen)
     {
         var form = new MultipartFormDataContent();
         foreach (var picture in pictures) form.Add(new ByteArrayContent(picture), "pictures", "picture.jpg");
+        if (seen is not null) form.Add(new StringContent(JsonSerializer.Serialize(seen, RecipeJson.Options)), "seen");
         return Read<ImportDraft>(HttpMethod.Post, "api/imports/pictures", form);
     }
 

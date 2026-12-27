@@ -1,10 +1,11 @@
 using SonkinRecipes.Core;
+using SonkinRecipes.Reading;
 using SonkinRecipes.Server.Data;
 
 namespace SonkinRecipes.Server.Import;
 
 /// <summary>Turns a link, a text or pictures into a recipe to check.</summary>
-public sealed class ImportReader(PageFetcher pages, AiReader ai, ReadingSettingsStore settings, ImportStore store, ImageStore images, ILogger<ImportReader> logger)
+public sealed class ImportReader(PageFetcher pages, IPictureReader reader, AiReader ai, ReadingSettingsStore settings, ImportStore store, ImageStore images, ILogger<ImportReader> logger)
 {
     const string NoText = "No text was found in the picture. Try one that is sharper or closer, or fill in the recipe yourself.";
     const string AiFailed = "The AI model could not read this, so the light text recognition was used. ";
@@ -67,23 +68,19 @@ public sealed class ImportReader(PageFetcher pages, AiReader ai, ReadingSettings
     async Task ReadPictures(ImportDraft draft, CancellationToken cancel)
     {
         var mode = settings.Current.Mode;
-        if (mode == ReadingModes.Off)
+        if (mode == ReadingModes.Off && draft.Seen is null)
         {
             draft.Notice = "Reading pictures is turned off on this server. Fill in the recipe with the picture beside you.";
             return;
         }
 
-        var pictures = draft.Recipe.Images!.Select(i => (i.Id, Path: images.Find(i.File)?.Path)).Where(i => i.Path is not null).Select(i => (i.Id, i.Path!)).ToList();
-        List<TextBlock> blocks;
-        await _heavy.WaitAsync(cancel);
-        try
-        {
-            blocks = (await TextRecognition.Read(pictures, cancel)).SelectMany(PictureLayout.Blocks).ToList();
-        }
-        finally
-        {
-            _heavy.Release();
-        }
+        var ids = draft.Recipe.Images!.Select(i => i.Id).ToList();
+        List<byte[]> pictures = [];
+        foreach (var image in draft.Recipe.Images!)
+            pictures.Add(await File.ReadAllBytesAsync(images.Find(image.File)?.Path ?? throw new ImportException("The picture is no longer on the server."), cancel));
+
+        // An app or a browser can have read the pictures already.
+        var blocks = (draft.Seen ?? await ReadHere(pictures, cancel)).Zip(ids, PictureLayout.Blocks).SelectMany(b => b).ToList();
 
         var seen = blocks.SelectMany(b => b.Lines).ToList();
         var source = draft.Recipe.Source!;
@@ -92,7 +89,7 @@ public sealed class ImportReader(PageFetcher pages, AiReader ai, ReadingSettings
         var found = RecipeText.Read(blocks);
         if (ReadingModes.UsesAi(mode))
         {
-            if (await TryAi(null, pictures.Select(p => p.Item2).ToList(), cancel) is { } read)
+            if (await TryAi(null, pictures, cancel) is { } read)
             {
                 draft.Checks = PictureChecks.Compare(read.Recipe, read.Unsure, seen);
                 if (PictureChecks.MissesMost(read.Recipe, draft.Checks, found))
@@ -113,8 +110,21 @@ public sealed class ImportReader(PageFetcher pages, AiReader ai, ReadingSettings
         else if (!found.Recipe.HasStructure()) draft.Notice += "No ingredient list was recognized, so the text is in the description.";
     }
 
+    async Task<List<SeenPicture>> ReadHere(List<byte[]> pictures, CancellationToken cancel)
+    {
+        await _heavy.WaitAsync(cancel);
+        try
+        {
+            return await reader.Read(pictures, cancel);
+        }
+        finally
+        {
+            _heavy.Release();
+        }
+    }
+
     /// <summary>The AI's answer, or null when no AI is set up or it did not manage.</summary>
-    async Task<AiReader.Answer?> TryAi(string? text, List<string> pictures, CancellationToken cancel)
+    async Task<AiReader.Answer?> TryAi(string? text, List<byte[]> pictures, CancellationToken cancel)
     {
         var chosen = settings.Current;
         if (!ReadingModes.UsesAi(chosen.Mode)) return null;

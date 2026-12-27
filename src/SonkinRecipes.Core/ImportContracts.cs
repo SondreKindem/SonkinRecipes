@@ -33,6 +33,9 @@ public sealed record ImportDraft
     /// </summary>
     public Recipe Recipe { get; set; } = new();
     public List<LineCheck> Checks { get; set; } = [];
+
+    /// <summary>What the device read in the pictures. Only kept until the import is ready, and never sent back.</summary>
+    public List<SeenPicture>? Seen { get; set; }
 }
 
 public sealed record ImportSummary(string Id, string Kind, string State, string? Title, string? Url, DateTimeOffset CreatedAt);
@@ -80,12 +83,15 @@ public static class ReadingModes
 }
 
 /// <summary>The part of the settings that everyone may see.</summary>
-public sealed record ReadingInfo(string Mode);
+public sealed record ReadingInfo(string Mode, bool InBrowser);
 
 /// <summary>Picture reading settings. The key only travels towards the server.</summary>
 public sealed record ReadingSettings
 {
     public string Mode { get; set; } = ReadingModes.Text;
+
+    /// <summary>Lets browsers do the light text recognition themselves. Apps do so without being asked.</summary>
+    public bool InBrowser { get; set; }
 
     /// <summary>Base address of an OpenAI-compatible API, such as http://ollama:11434/v1.</summary>
     public string? AiAddress { get; set; }

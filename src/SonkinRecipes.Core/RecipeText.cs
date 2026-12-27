@@ -302,10 +302,14 @@ public static partial class RecipeText
             }
         }
 
-        /// <summary>A column of long lines in a picture where "2." or a later number starts one of them.</summary>
-        static bool HoldsNumberedSteps(List<TextLine> lines) =>
-            lines.Count >= 3 && lines[0].Height > 0 && lines.Average(l => l.Text.Length) > 25
-            && lines.Any(l => StepNumber().Match(l.Text) is { Success: true } m && int.Parse(m.Groups["n"].Value) is 1 or 2);
+        /// <summary>A column of long lines in a picture where "2." starts one of them, or "2" and further down "3".</summary>
+        static bool HoldsNumberedSteps(List<TextLine> lines)
+        {
+            if (lines.Count < 3 || lines[0].Height <= 0 || lines.Average(l => l.Text.Length) <= 25) return false;
+            if (lines.Any(l => StepNumber().Match(l.Text) is { Success: true } m && int.Parse(m.Groups["n"].Value) is 1 or 2)) return true;
+            var faded = lines.Select(l => FadedStepNumber().Match(l.Text)).Where(m => m.Success).Select(m => int.Parse(m.Groups["n"].Value)).ToList();
+            return faded is [1 or 2, ..] && faded.Count > 1 && faded[1] == faded[0] + 1;
+        }
 
         bool NumberFollows(int index) => blocks.Skip(index).SelectMany(b => b.Lines)
             .Any(l => StepNumber().Match(l.Text) is { Success: true } m && int.Parse(m.Groups["n"].Value) == _lastNumber + 1);

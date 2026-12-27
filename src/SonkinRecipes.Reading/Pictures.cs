@@ -1,56 +1,7 @@
-using RapidOcrNet;
 using SkiaSharp;
 using SonkinRecipes.Core;
 
-namespace SonkinRecipes.Server.Import;
-
-/// <summary>A line of text in a picture: its corners, clockwise from the top left, in the picture's own proportions.</summary>
-public sealed record SeenLine(string Text, (double X, double Y)[] Corners, double StartScore);
-
-public sealed record SeenPicture(string ImageId, double Width, double Height, List<SeenLine> Lines);
-
-/// <summary>Reads the text in a picture with small models that run on any processor. Nothing leaves the server.</summary>
-public static class TextRecognition
-{
-    const int LongestSide = 2400;
-
-    // Letters in cookbooks are often narrow, and the model reads fractions and double letters better when they are wider.
-    const float Widen = 1.3f;
-
-    static readonly string Models = Path.Combine(AppContext.BaseDirectory, "Models");
-
-    static readonly RapidOcrOptions Options = RapidOcrOptions.PPOCRv6 with { MaxSideLen = 4000 };
-
-    /// <summary>Reads one picture at a time and lets go of the models afterwards, to stay small between imports.</summary>
-    public static async Task<List<SeenPicture>> Read(IEnumerable<(string Id, string Path)> pictures, CancellationToken cancel)
-    {
-        using var settings = RapidOcr.GetDefaultSessionOptions();
-        settings.EnableCpuMemArena = false;
-        using var ocr = new RapidOcr();
-        ocr.InitModels(RapidOcrModelSet.PPOCRv6Tiny with
-        {
-            DetModelPath = Path.Combine(Models, "PP-OCRv6_det_tiny.onnx"),
-            RecModelPath = Path.Combine(Models, "PP-OCRv6_rec_tiny.onnx"),
-            KeysPath = Path.Combine(Models, "ppocrv6_tiny_dict.txt"),
-            ClsModelPath = Path.Combine(Models, "PP-LCNet_x0_25_textline_ori.onnx"),
-        }, settings);
-
-        List<SeenPicture> seen = [];
-        foreach (var (id, path) in pictures)
-        {
-            using var picture = Pictures.Load(path, LongestSide, Widen);
-            Pictures.Sharpen(picture);
-            var result = await ocr.DetectAsync(picture, Options, cancellationToken: cancel);
-            var lines = result.TextBlocks
-                .Where(b => !string.IsNullOrWhiteSpace(b.Text))
-                .Select(b => new SeenLine(b.Text.Trim(), b.BoxPoints.Select(p => ((double)p.X / Widen, (double)p.Y)).ToArray(),
-                    b.CharScores is { Length: > 0 } scores ? scores.Take(4).Min() : 1))
-                .ToList();
-            seen.Add(new(id, picture.Width / Widen, picture.Height, lines));
-        }
-        return seen;
-    }
-}
+namespace SonkinRecipes.Reading;
 
 public static class Pictures
 {
@@ -58,12 +9,6 @@ public static class Pictures
     const long MaxPixels = 80_000_000;
 
     /// <summary>Opens a picture the right way up, no larger than asked for.</summary>
-    public static SKBitmap Load(string path, int longestSide, float widen = 1)
-    {
-        using var file = SKData.Create(path);
-        return Load(file, longestSide, widen);
-    }
-
     public static SKBitmap Load(SKData file, int longestSide, float widen = 1)
     {
         using var codec = SKCodec.Create(file) ?? throw new ImportException(CannotOpen);
@@ -108,8 +53,6 @@ public static class Pictures
         using var copy = picture.Encode(SKEncodedImageFormat.Jpeg, 90);
         return copy.ToArray();
     }
-
-    public static byte[] Jpeg(string path, int longestSide) => Jpeg(File.ReadAllBytes(path), longestSide);
 
     /// <summary>Whether this can be the photo of a dish, and not an icon or a tracking dot.</summary>
     public static bool IsPhoto(byte[] file)

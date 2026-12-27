@@ -32,6 +32,8 @@ An admin chooses in **Settings** how pictures are read:
 | AI service online | To the service you choose | An address and a key for an OpenAI-style API |
 | Off | They stay on the server | Nothing. You type the recipe with the picture beside you. |
 
+The text recognition can also run on the device in your hand. In browsers it is off until you tick **Let browsers do the text recognition**. Each browser then downloads about 10 MB the first time, and hands the picture to the server if it cannot read it itself. The finished text and the picture are still kept on your server.
+
 For Ollama, the address looks like `http://192.168.1.20:11434/v1`. Give the model a context of at least 8192 tokens, for example with `OLLAMA_CONTEXT_LENGTH=8192`, since pictures take up a lot of it. Without a graphics card, one picture can take many minutes. If the AI model fails, the text recognition is used instead.
 
 ## Connect Pocket ID
@@ -80,8 +82,9 @@ dotnet test
 | Folder | What is in it |
 | --- | --- |
 | `src/SonkinRecipes.Core` | The recipe format, its rules, and finding ingredients, amounts and steps in text |
+| `src/SonkinRecipes.Reading` | Text recognition in pictures, for the server and the Android app |
 | `src/SonkinRecipes.UI` | All screens, in Blazor, kept separate so the Android app can use them too |
-| `src/SonkinRecipes.Web` | Runs the screens in the browser |
+| `src/SonkinRecipes.Web` | Runs the screens in the browser, and has the browser's own text recognition |
 | `src/SonkinRecipes.Server` | The API, sign-in, imports, and SQLite storage |
 
 After changing a table in `Data/AppDb.cs`, add a migration:
@@ -90,4 +93,4 @@ After changing a table in `Data/AppDb.cs`, add a migration:
 dotnet ef migrations add NameOfTheChange -p src/SonkinRecipes.Server -o Data/Migrations
 ```
 
-The fonts, Familjen Grotesk and Inter, are included under the SIL Open Font License. The text recognition models come from PaddleOCR under the Apache License 2.0. See [Models](src/SonkinRecipes.Server/Models/README.md).
+The fonts, Familjen Grotesk and Inter, are included under the SIL Open Font License. The text recognition models come from PaddleOCR under the Apache License 2.0. ONNX Runtime Web is included under the MIT License. See [Models](src/SonkinRecipes.Reading/Models/README.md).

@@ -29,6 +29,10 @@
                 <input type="password" autocomplete="off" placeholder="@(s.HasAiKey ? "Saved. Leave empty to keep it." : "")" @bind="s.AiKey" />
             </label>
         }
+        <label class="check">
+            <input type="checkbox" @bind="s.InBrowser" />
+            <span>Let browsers do the text recognition<span class="sm">Takes that work off your server. Each browser downloads about 10 MB the first time, and an older phone can be slow. If a browser cannot do it, your server does what you chose above.</span></span>
+        </label>
         <ErrorNote Message="@_error" />
         <div class="row">
             <button type="submit" class="btn pri" disabled="@_busy">Save reading settings</button>
@@ -54,7 +58,7 @@ else
         (ReadingModes.Text, "Text recognition", "Reads printed text in a few seconds, also on a small server. Pictures stay on it."),
         (ReadingModes.LocalAi, "AI model on your own machine", "Better at handwriting and busy pages. Needs a strong machine or some patience. Pictures stay with you."),
         (ReadingModes.HostedAi, "AI service online", "Easy on your server. Pictures are sent to the service you choose."),
-        (ReadingModes.Off, "Off", "Pictures are kept with the recipe, and you fill it in yourself."),
+        (ReadingModes.Off, "Off", "Your server only keeps pictures with the recipe. You fill it in yourself, unless the device can read them."),
     ];
 
     ReadingSettings? _settings;

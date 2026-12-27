@@ -4,6 +4,7 @@ FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /source
 COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/SonkinRecipes.Core/*.csproj src/SonkinRecipes.Core/
+COPY src/SonkinRecipes.Reading/*.csproj src/SonkinRecipes.Reading/
 COPY src/SonkinRecipes.UI/*.csproj src/SonkinRecipes.UI/
 COPY src/SonkinRecipes.Web/*.csproj src/SonkinRecipes.Web/
 COPY src/SonkinRecipes.Server/*.csproj src/SonkinRecipes.Server/

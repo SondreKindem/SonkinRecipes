@@ -26,9 +26,9 @@ public static partial class PictureLayout
         public double Top => Math.Min(Start.Top, End.Top);
     }
 
-    public static List<TextBlock> Blocks(SeenPicture picture)
+    public static List<TextBlock> Blocks(SeenPicture picture, string imageId)
     {
-        var lines = JoinWords(NorwegianLetters.Restore(picture.Lines).Select(l => PieceOf(l, picture)).ToList());
+        var lines = JoinWords(NorwegianLetters.Restore(picture.Lines).Select(l => PieceOf(l, picture, imageId)).ToList());
         var bottom = lines.Count == 0 ? 0 : lines.Max(l => l.Top);
         var top = lines.Count == 0 ? 0 : lines.Min(l => l.Top);
 
@@ -50,7 +50,7 @@ public static partial class PictureLayout
         }).ToList())).ToList();
     }
 
-    static Piece PieceOf(SeenLine line, SeenPicture picture)
+    static Piece PieceOf(SeenLine line, SeenPicture picture, string imageId)
     {
         var c = line.Corners;
         double left = c.Min(p => p.X), right = c.Max(p => p.X), top = c.Min(p => p.Y), bottom = c.Max(p => p.Y);
@@ -63,7 +63,7 @@ public static partial class PictureLayout
             End = (c[1].Y, c[2].Y),
             Height = Math.Max(1, (c[3].Y - c[0].Y + c[2].Y - c[1].Y) / 2),
             StartScore = line.StartScore,
-            Area = new(picture.ImageId, Math.Clamp(left / picture.Width, 0, 1), Math.Clamp(top / picture.Height, 0, 1),
+            Area = new(imageId, Math.Clamp(left / picture.Width, 0, 1), Math.Clamp(top / picture.Height, 0, 1),
                 Math.Clamp((right - left) / picture.Width, 0, 1), Math.Clamp((bottom - top) / picture.Height, 0, 1)) { Shape = picture.Width / picture.Height },
         };
     }
