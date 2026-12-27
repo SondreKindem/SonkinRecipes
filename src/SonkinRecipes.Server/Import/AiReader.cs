@@ -86,6 +86,8 @@ public sealed partial class AiReader(HttpMessageHandler handler) : IDisposable
     {
         request["model"] = settings.AiModel;
         request["stream"] = false;
+        // Small models sometimes repeat themselves without end. Online services have limits of their own, under different names.
+        if (settings.Mode == ReadingModes.LocalAi) request["max_tokens"] = 4000;
         var (status, body) = await Send(settings, request, cancel);
         if (status is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity && request.Remove("response_format"))
             (status, body) = await Send(settings, request, cancel);
@@ -157,7 +159,7 @@ public sealed partial class AiReader(HttpMessageHandler handler) : IDisposable
         if (node is not JsonArray list) return [];
         // Some models skip the groups and answer with plain lines.
         if (list.All(n => n is JsonValue)) return [(null, Lines(list))];
-        return list.OfType<JsonObject>().Select(g => (Text(g["name"]), Lines(g["lines"]))).ToList();
+        return list.OfType<JsonObject>().Select(g => (Text(g["name"])?.TrimEnd(':', ' '), Lines(g["lines"]))).ToList();
     }
 
     static List<string> Lines(JsonNode? node) => node is JsonArray list ? list.Select(Text).OfType<string>().ToList() : [];
