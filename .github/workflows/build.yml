@@ -19,9 +19,13 @@ jobs:
           global-json-file: global.json
       - run: dotnet test
 
-  # Only checks that the Android app builds. The file is not kept, since it is not signed with a lasting key.
+  # Builds the Android app and tries it on an emulator. The file is not kept, since it is not signed with a lasting key.
   app:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        android: ["34", "37.0"]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-dotnet@v5
@@ -29,7 +33,23 @@ jobs:
           global-json-file: global.json
       - run: dotnet workload install maui-android
       - run: dotnet build src/SonkinRecipes.App -t:InstallAndroidDependencies -p:AcceptAndroidSDKLicenses=true "-p:AndroidSdkDirectory=$ANDROID_HOME" "-p:JavaSdkDirectory=$JAVA_HOME_21_X64"
-      - run: dotnet publish src/SonkinRecipes.App -c Release "-p:AndroidSdkDirectory=$ANDROID_HOME" "-p:JavaSdkDirectory=$JAVA_HOME_21_X64"
+      - run: dotnet publish src/SonkinRecipes.App -c Release -p:ForEmulator=true "-p:AndroidSdkDirectory=$ANDROID_HOME" "-p:JavaSdkDirectory=$JAVA_HOME_21_X64"
+      - name: Let the emulator use the processor directly
+        run: sudo chmod 666 /dev/kvm
+      - run: tests/app/run.sh "system-images;android-${{ matrix.android }};google_apis;x86_64" src/SonkinRecipes.App/bin/Release/net11.0-android/publish/*-Signed.apk app-test
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: app-test-android-${{ matrix.android }}
+          path: |
+            app-test
+            server.log
+            emulator.log
+      - name: TEMPORARY show pictures
+        if: always()
+        run: |
+          sudo apt-get install -y imagemagick >/dev/null
+          for f in app-test/*.png; do echo "SHOT $(basename $f) $(convert "$f" -resize 360x -quality 60 jpg:- | base64 -w0)"; done
 
   # Builds the image for ordinary PCs and for ARM boards such as the Raspberry Pi.
   # Only a version tag, such as v0.1.0, publishes it.

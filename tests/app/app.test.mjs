@@ -1,0 +1,179 @@
+// Tries the Android app on an emulator, against a server on this computer. It needs no packages:
+//   node tests/app/app.test.mjs path/to/app.apk path/to/folder-for-screenshots
+// The app must be built with -p:ForEmulator=true, so its web view can be looked into.
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+const [apk, shots] = process.argv.slice(2);
+const APP = 'io.github.sondrekindem.sonkinrecipes', LOCAL = 'http://localhost:8080', SERVER = '10.0.2.2:8080';
+const PASSWORD = 'a long password', PICTURE = new URL('../SonkinRecipes.Tests/Pictures/page.png', import.meta.url).pathname;
+mkdirSync(shots, { recursive: true });
+
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1 << 28 }).trim();
+const sh = command => adb('shell', command);
+const root = command => adb('shell', `su 0 sh -c '${command}'`);
+
+let count = 0;
+function shoot(name) {
+  writeFileSync(`${shots}/${String(++count).padStart(2, '0')}-${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 28 }));
+}
+
+/** Runs a script in a page that is open on the phone, found by the socket that Android opens for looking into it. */
+async function run(socket, script) {
+  adb('forward', 'tcp:9222', `localabstract:${socket}`);
+  const pages = await (await fetch('http://localhost:9222/json')).json();
+  const page = pages.find(p => p.type === 'page' && p.webSocketDebuggerUrl);
+  if (!page) throw new Error(`No page in ${socket}`);
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  try {
+    await new Promise((done, fail) => { ws.onopen = done; ws.onerror = () => fail(new Error('No connection to the page')); });
+    const answer = new Promise(done => ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id === 1) done(m); });
+    ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: script, awaitPromise: true, returnByValue: true, userGesture: true } }));
+    const { result } = await Promise.race([answer, sleep(20000).then(() => { throw new Error('The page did not answer'); })]);
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+    return result.result.value;
+  } finally {
+    ws.close();
+  }
+}
+const inApp = script => run(`webview_devtools_remote_${sh(`pidof ${APP}`)}`, script);
+const inBrowser = script => run('chrome_devtools_remote', script);
+
+async function until(what, check, seconds = 60) {
+  let last;
+  for (const end = Date.now() + seconds * 1000; Date.now() < end; await sleep(500)) {
+    try {
+      const value = await check();
+      if (value) return value;
+      last = undefined;
+    } catch (e) {
+      last = e;
+    }
+  }
+  throw new Error(`Waited in vain for: ${what}${last ? ` (${last.message})` : ''}`);
+}
+const sees = (where, text, seconds) => until(`"${text}"`, () => where(`document.body.innerText.includes(${JSON.stringify(text)})`), seconds);
+const press = (where, text) => until(`something to press with "${text}"`, () => where(
+  `(e => e && (e.click(), true))([...document.querySelectorAll('button:not(:disabled), a')].find(e => (e.ariaLabel ?? e.innerText).trim().startsWith(${JSON.stringify(text)})))`));
+const fill = (where, field, value) => until(field, () => where(
+  `(e => e && (e.value = ${JSON.stringify(value)}, e.dispatchEvent(new Event('change', { bubbles: true })), true))(document.querySelector(${JSON.stringify(field)}))`));
+const front = () => sh('dumpsys activity activities | grep -m1 -E "topResumedActivity|ResumedActivity"');
+const share = args => sh(`am start -W -n ${activity} -a android.intent.action.SEND ${args}`);
+
+// A server with one recipe and one picture.
+let cookie;
+async function api(path, body, type = 'application/json') {
+  const answer = await fetch(`${LOCAL}${path}`, {
+    method: body ? 'POST' : 'GET', headers: { 'Content-Type': type, ...(cookie && { Cookie: cookie }) },
+    body: body && (type === 'application/json' ? JSON.stringify(body) : body),
+  });
+  if (!answer.ok) throw new Error(`${path}: ${answer.status} ${await answer.text()}`);
+  cookie ??= answer.headers.get('set-cookie')?.split(';')[0];
+  return answer.status === 204 ? null : answer.json();
+}
+await api('/api/setup', { code: 'test-code', userName: 'Sam', password: PASSWORD });
+const soup = await api('/api/recipes', {
+  title: 'Fiskesuppe', servings: 4, tags: ['Middag'],
+  ingredients: [{ items: [{ text: '400 g laks' }, { text: '2 gulrøtter' }] }], steps: [{ items: [{ text: 'Kok suppen.' }] }],
+});
+await api(`/api/recipes/${soup.id}/images`, readFileSync(PICTURE), 'image/png');
+
+adb('install', '-r', apk);
+const activity = sh(`cmd package resolve-activity --brief -c android.intent.category.LAUNCHER ${APP} | tail -1`);
+// Keeps Chrome's welcome screens out of the way.
+sh(`echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line`);
+sh('am set-debug-app --persistent com.android.chrome');
+adb('logcat', '-c');
+
+const steps = {
+  async 'connects to a server from its QR code'() {
+    sh(`am start -W -a android.intent.action.VIEW -d "sonkinrecipes://connect?server=${encodeURIComponent('http://nothing.invalid')}"`);
+    await sees(inApp, 'Connect to your server', 120);
+    await until('the address from the link', () => inApp(`document.querySelector('input').value === 'http://nothing.invalid'`));
+    shoot('connect');
+    await press(inApp, 'Connect');
+    await sees(inApp, 'Nothing answered at this address');
+    await fill(inApp, 'input', SERVER);
+    await press(inApp, 'Connect');
+    await sees(inApp, 'Sign in with the browser');
+    shoot('sign-in');
+  },
+  async 'signs in through the browser'() {
+    await press(inApp, 'Sign in with the browser');
+    await fill(inBrowser, 'input[autocomplete=username]', 'sam');
+    await fill(inBrowser, 'input[type=password]', PASSWORD);
+    shoot('browser-sign-in');
+    await press(inBrowser, 'Sign in');
+    await sees(inBrowser, 'Let the app in?');
+    shoot('let-app-in');
+    await press(inBrowser, 'Let the app in');
+    await sees(inApp, 'Fiskesuppe');
+    if (!front().includes(APP)) throw new Error('The app did not come back to the front');
+  },
+  async 'shows pictures from the server'() {
+    await until('the picture', () => inApp(`document.querySelector('img.pic')?.naturalWidth > 100`));
+    shoot('recipes');
+  },
+  async 'goes back with the back button'() {
+    await inApp(`document.querySelector('a.card').click()`);
+    await sees(inApp, 'Kok suppen.');
+    shoot('recipe');
+    sh('input keyevent BACK');
+    await until('the list', () => inApp(`!!document.querySelector('a.card')`));
+    if (!front().includes(APP)) throw new Error('The app closed instead');
+  },
+  async 'takes a shared text while it is open'() {
+    share(`-t text/plain --es android.intent.extra.TEXT "'Vafler: 3 egg, 5 dl mjolk og 200 g smor. Stek dem.'"`);
+    await sees(inApp, 'Check the recipe');
+    shoot('shared-text');
+  },
+  async 'takes a shared picture while it is closed, and reads it on the phone'() {
+    sh(`am force-stop ${APP}`);
+    adb('push', PICTURE, '/sdcard/Pictures/page.png');
+    sh('content call --uri content://media --method scan_volume --arg external_primary');
+    const id = await until('the picture in the gallery', () => sh('content query --uri content://media/external/images/media --projection _id').match(/_id=(\d+)/)?.[1]);
+    root(`am start -W -n ${activity} -a android.intent.action.SEND -t image/png --grant-read-uri-permission --eu android.intent.extra.STREAM content://media/external/images/media/${id}`);
+    await sees(inApp, 'Check the recipe', 120);
+    const log = adb('logcat', '-d', '-s', 'SonkinRecipes');
+    if (!/Read \d+ lines in 1 pictures on this phone/.test(log)) throw new Error(`The phone did not read it:\n${log}`);
+    shoot('shared-picture');
+  },
+  async 'opens the original in the picture viewer'() {
+    await press(inApp, 'Original');
+    await until('the original', () => inApp(`document.querySelector('.sheets img')?.naturalWidth > 100`));
+    shoot('original');
+    await inApp(`document.querySelector('.sheets a').click()`);
+    await until('another app in front', () => !front().includes('MainActivity'));
+    await sleep(2000);
+    shoot('viewer');
+    sh('input keyevent BACK');
+    await until('the app in front', () => front().includes(APP));
+    await sees(inApp, 'Check the recipe');
+  },
+  async 'shows the phone in settings, and signs out'() {
+    await inApp(`document.querySelector('a.cog').click()`);
+    await sees(inApp, 'This phone');
+    await sees(inApp, `Connected to http://${SERVER}`);
+    shoot('settings');
+    await press(inApp, 'Sign out');
+    await sees(inApp, 'Sign in with the browser');
+    const left = await api('/api/phones');
+    if (left.length !== 0) throw new Error('The server still knows the phone');
+  },
+};
+
+let failed = 0;
+for (const [name, step] of Object.entries(steps)) {
+  try {
+    await step();
+    console.log(`✓ ${name}`);
+  } catch (e) {
+    failed++;
+    console.log(`✗ ${name}\n  ${e.message}`);
+    try { shoot('failed'); } catch { /* The phone itself may be gone. */ }
+  }
+}
+writeFileSync(`${shots}/log.txt`, adb('logcat', '-d'));
+if (failed) console.log(adb('logcat', '-d', '-s', 'SonkinRecipes', 'AndroidRuntime:E', 'chromium', 'DOTNET').split('\n').slice(-60).join('\n'));
+process.exit(failed ? 1 : 0);

@@ -22,6 +22,11 @@
     <RuntimeIdentifiers Condition="'$(ForEmulator)' != 'true'">android-arm64</RuntimeIdentifiers>
   </PropertyGroup>
 
+  <!-- Lets a computer look inside the web view, which the app's test needs. -->
+  <PropertyGroup Condition="'$(ForEmulator)' == 'true'">
+    <DefineConstants>$(DefineConstants);EMULATOR</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <MauiIcon Include="Resources/AppIcon/appicon.svg" ForegroundFile="Resources/AppIcon/appiconfg.svg" Color="#1d3fa0" />
     <MauiSplashScreen Include="Resources/Splash/splash.svg" Color="#1d3fa0" BaseSize="128,128" />

@@ -1,4 +1,4 @@
-using SonkinRecipes.Core;
+using Microsoft.Extensions.Logging;
 using SonkinRecipes.UI;
 using IPictureReader = SonkinRecipes.Core.IPictureReader;
 
@@ -15,7 +15,8 @@ public static class MauiProgram
         builder.Services.AddSingleton<DeviceApp>();
         builder.Services.AddSingleton<IPictureReader, PhonePictureReader>();
         builder.Services.AddRecipeUI(services => services.GetRequiredService<ServerConnection>().NewClient());
-#if DEBUG
+        builder.Logging.AddProvider(new PhoneLog());
+#if DEBUG || EMULATOR
         builder.Services.AddBlazorWebViewDeveloperTools();
 #endif
         return builder.Build();
