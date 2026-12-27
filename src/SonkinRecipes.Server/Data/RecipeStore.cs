@@ -4,9 +4,10 @@ using SonkinRecipes.Core;
 
 namespace SonkinRecipes.Server.Data;
 
-public enum SaveOutcome { Saved, NotFound, Changed }
+/// <summary>LinkGone means that it links to something that has been deleted.</summary>
+public enum SaveOutcome { Saved, NotFound, Changed, LinkGone }
 
-public sealed class RecipeStore(AppDb db, ImageStore images, TimeProvider time)
+public sealed class RecipeStore(AppDb db, ImageStore images, PlanningStore planning, TimeProvider time)
 {
     public async Task<List<RecipeSummary>> List(string? search, string? tag, CancellationToken cancel)
     {
@@ -21,6 +22,13 @@ public sealed class RecipeStore(AppDb db, ImageStore images, TimeProvider time)
             .ToList();
     }
 
+    /// <summary>The recipes with these ids. Ids that do not exist are passed over.</summary>
+    public async Task<List<RecipeSummary>> ListByIds(IReadOnlyCollection<string> ids, CancellationToken cancel)
+    {
+        var found = await db.Recipes.AsNoTracking().Where(r => ids.Contains(r.Id)).Select(r => r.Json).ToListAsync(cancel);
+        return found.Select(Read).Select(Summarize).ToList();
+    }
+
     public async Task<Recipe?> Get(string id, CancellationToken cancel)
     {
         var row = await db.Recipes.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, cancel);
@@ -31,7 +39,7 @@ public sealed class RecipeStore(AppDb db, ImageStore images, TimeProvider time)
     public async Task<Recipe> Add(Recipe recipe, CancellationToken cancel, string? id = null)
     {
         recipe.Id = id ?? Guid.CreateVersion7().ToString("n");
-        recipe.CreatedAt = recipe.UpdatedAt = Now();
+        recipe.CreatedAt = recipe.UpdatedAt = time.NowAfter(null);
         recipe.Source ??= new RecipeSource { Kind = SourceKinds.Manual };
         db.Recipes.Add(new RecipeRow
         {
@@ -60,9 +68,7 @@ public sealed class RecipeStore(AppDb db, ImageStore images, TimeProvider time)
         var recipe = change(stored);
         recipe.Id = id;
         recipe.CreatedAt = createdAt;
-        // Always later than before, even when two saves share a millisecond.
-        var now = Now();
-        recipe.UpdatedAt = now > previous ? now : previous!.Value.AddMilliseconds(1);
+        recipe.UpdatedAt = time.NowAfter(previous);
 
         row.Json = Write(recipe);
         row.SearchText = SearchTextOf(recipe);
@@ -80,12 +86,17 @@ public sealed class RecipeStore(AppDb db, ImageStore images, TimeProvider time)
 
     public async Task<bool> Delete(string id, CancellationToken cancel)
     {
-        if (await db.Recipes.Where(r => r.Id == id).ExecuteDeleteAsync(cancel) == 0) return false;
+        await using (var transaction = await db.Database.BeginTransactionAsync(cancel))
+        {
+            if (await Get(id, cancel) is not { } recipe) return false;
+            await planning.ReplaceRecipe(id, recipe.Title, cancel);
+            await db.SaveChangesAsync(cancel);
+            await db.Recipes.Where(r => r.Id == id).ExecuteDeleteAsync(cancel);
+            await transaction.CommitAsync(cancel);
+        }
         images.DeleteAll(id);
         return true;
     }
-
-    DateTimeOffset Now() => DateTimeOffset.FromUnixTimeMilliseconds(time.GetUtcNow().ToUnixTimeMilliseconds());
 
     static Recipe Read(string json) => JsonSerializer.Deserialize<Recipe>(json, RecipeJson.Options)!;
 

@@ -2,10 +2,9 @@
 @page "/recipes/{Id}/edit"
 @inject RecipeApi Api
 @inject NavigationManager Navigation
-@inject IJSRuntime JS
 
 <PageTitle>@Heading</PageTitle>
-<NavigationLock ConfirmExternalNavigation="@_changed" OnBeforeInternalNavigation="ConfirmLeaving" />
+<UnsavedChanges Exist="() => _changed" />
 
 @if (_draft is not { } d)
 {
@@ -114,19 +113,5 @@ else
     {
         _recipe!.UpdatedAt = null;
         await Save();
-    }
-
-    async Task ConfirmLeaving(LocationChangingContext context)
-    {
-        if (!_changed) return;
-        try
-        {
-            if (!await JS.InvokeAsync<bool>("confirm", "Leave without saving your changes?")) context.PreventNavigation();
-        }
-        catch (JSException)
-        {
-            // Without an answer, staying is the choice that loses nothing.
-            context.PreventNavigation();
-        }
     }
 }

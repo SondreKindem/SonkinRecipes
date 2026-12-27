@@ -1,0 +1,121 @@
+@page "/menus/{Id}"
+@inject RecipeApi Api
+@inject NavigationManager Navigation
+
+<PageTitle>@(_menu?.Title ?? "Menu")</PageTitle>
+<div class="wrap">
+    <div><a class="txt" href="menus">Back to menus</a></div>
+    <ErrorNote Message="@_error" />
+    @if (_missing)
+    {
+        <h1>This menu is gone</h1>
+        <p>Someone may have deleted it.</p>
+    }
+    else if (_menu is { } m)
+    {
+        <div class="intro">
+            <h1>@m.Title</h1>
+            @if (m.Servings is { } people)
+            {
+                <p class="sm">For @people.ToString("0.##") @(people == 1 ? "person" : "people")</p>
+            }
+            @if (m.Description is not null)
+            {
+                <div class="md">@MarkdownText.ToHtml(m.Description)</div>
+            }
+            <div class="row">
+                <button type="button" class="btn pri" @onclick="() => _planning = true">Add to week</button>
+                <a class="btn" href="menus/@m.Id/edit">Edit</a>
+                @if (_confirmDelete)
+                {
+                    <button type="button" class="btn danger" disabled="@_busy" @onclick="Delete">Delete for everyone</button>
+                    <button type="button" class="btn" @onclick="() => _confirmDelete = false">Keep it</button>
+                }
+                else
+                {
+                    <button type="button" class="btn" @onclick="() => _confirmDelete = true">Delete</button>
+                }
+            </div>
+        </div>
+        <div>
+            @foreach (var section in m.Sections ?? [])
+            {
+                <section class="course">
+                    <h2>@section.Name</h2>
+                    <div class="list">
+                        @foreach (var dish in section.Items)
+                        {
+                            var recipe = _recipes.GetValueOrDefault(dish.RecipeId ?? "");
+                            <div class="pick">
+                                <RecipeThumb Recipe="recipe" />
+                                <span>
+                                    @if (recipe is not null)
+                                    {
+                                        <a href="@Words.RecipeLink(recipe.Id, dish.Servings ?? m.Servings)"><b>@(dish.Text ?? recipe.Title)</b></a>
+                                        <span class="sm">@Words.Details(recipe)</span>
+                                    }
+                                    else
+                                    {
+                                        <b>@(dish.Text ?? "Deleted recipe")</b>
+                                    }
+                                    @if (dish.Note is not null)
+                                    {
+                                        <span class="sm">@dish.Note</span>
+                                    }
+                                </span>
+                            </div>
+                        }
+                    </div>
+                </section>
+            }
+            @if (m.Sections is null)
+            {
+                <p>There are no dishes yet. <a href="menus/@m.Id/edit">Add some</a></p>
+            }
+        </div>
+    }
+</div>
+@if (_planning)
+{
+    <AddToWeek Entry="new() { MenuId = Id }" OnClose="() => _planning = false" />
+}
+
+@code {
+    [Parameter] public required string Id { get; set; }
+
+    Menu? _menu;
+    Dictionary<string, RecipeSummary> _recipes = [];
+    string? _error;
+    bool _missing, _confirmDelete, _busy, _planning;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_menu?.Id == Id) return;
+        try
+        {
+            var menu = await Api.GetMenu(Id);
+            _missing = menu is null;
+            _recipes = await Api.ListByIds((menu?.Dishes() ?? []).Select(d => d.RecipeId));
+            _menu = menu;
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+    }
+
+    async Task Delete()
+    {
+        _busy = true;
+        try
+        {
+            await Api.DeleteMenu(Id);
+            Navigation.NavigateTo("menus");
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+        _busy = false;
+    }
+}

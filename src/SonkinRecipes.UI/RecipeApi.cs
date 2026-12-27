@@ -31,18 +31,15 @@ public sealed class RecipeApi(HttpClient http)
     public Task<List<RecipeSummary>> List(string? search = null) =>
         Read<List<RecipeSummary>>(HttpMethod.Get, $"api/recipes?q={Uri.EscapeDataString(search ?? "")}");
 
-    /// <summary>Returns null when there is no such recipe.</summary>
-    public async Task<Recipe?> Get(string id)
+    /// <summary>The recipes with these ids, by id. A recipe that was deleted is not among them.</summary>
+    public async Task<Dictionary<string, RecipeSummary>> ListByIds(IEnumerable<string?> ids)
     {
-        try
-        {
-            return await Read<Recipe>(HttpMethod.Get, RecipePath(id));
-        }
-        catch (ApiException e) when (e.Status == HttpStatusCode.NotFound)
-        {
-            return null;
-        }
+        var query = string.Join('&', ids.OfType<string>().Distinct().Select(id => $"id={Uri.EscapeDataString(id)}"));
+        return query == "" ? [] : (await Read<List<RecipeSummary>>(HttpMethod.Get, $"api/recipes?{query}")).ToDictionary(r => r.Id);
     }
+
+    /// <summary>Returns null when there is no such recipe.</summary>
+    public Task<Recipe?> Get(string id) => ReadIfThere<Recipe>(RecipePath(id));
 
     public Task<Recipe> Add(Recipe recipe) => Read<Recipe>(HttpMethod.Post, "api/recipes", Json(recipe));
     public Task<Recipe> Update(Recipe recipe) => Read<Recipe>(HttpMethod.Put, RecipePath(recipe.Id), Json(recipe));
@@ -56,6 +53,36 @@ public sealed class RecipeApi(HttpClient http)
 
     /// <summary>Pictures have addresses inside the page's own site. In the Android app that is not the server, and the app fetches them.</summary>
     public string ImageUrl(string recipeId, string imageId) => $"{RecipePath(recipeId)}/images/{Uri.EscapeDataString(imageId)}";
+
+    public Task<List<MenuSummary>> ListMenus() => Read<List<MenuSummary>>(HttpMethod.Get, "api/menus");
+
+    /// <summary>Returns null when there is no such menu.</summary>
+    public Task<Menu?> GetMenu(string id) => ReadIfThere<Menu>(MenuPath(id));
+    public Task<Menu> AddMenu(Menu menu) => Read<Menu>(HttpMethod.Post, "api/menus", Json(menu));
+    public Task<Menu> UpdateMenu(Menu menu) => Read<Menu>(HttpMethod.Put, MenuPath(menu.Id), Json(menu));
+    public Task DeleteMenu(string id) => Send(HttpMethod.Delete, MenuPath(id));
+
+    public Task<WeekPlan> GetWeek(DateOnly start) => Read<WeekPlan>(HttpMethod.Get, WeekPath(start));
+
+    /// <summary>
+    /// Makes one change to a week and returns the week as it is afterwards. The change is made to the newest version,
+    /// and once more if someone else saved in between, so it must not depend on what was on the screen.
+    /// </summary>
+    public async Task<WeekPlan> ChangeWeek(DateOnly start, Action<List<PlannedMeal>> change)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var week = await GetWeek(start);
+            change(week.Entries ??= []);
+            try
+            {
+                return await Read<WeekPlan>(HttpMethod.Put, WeekPath(start), Json(week));
+            }
+            catch (ApiException e) when (e.Status == HttpStatusCode.Conflict && attempt < 4)
+            {
+            }
+        }
+    }
 
     public Task<SignInSettings> GetSignInSettings() => Read<SignInSettings>(HttpMethod.Get, "api/settings/sign-in");
     public Task<SignInSettings> SaveSignInSettings(SignInSettings settings) =>
@@ -75,17 +102,7 @@ public sealed class RecipeApi(HttpClient http)
     }
 
     /// <summary>Returns null when it has been saved or thrown away.</summary>
-    public async Task<ImportDraft?> GetImport(string id)
-    {
-        try
-        {
-            return await Read<ImportDraft>(HttpMethod.Get, ImportPath(id));
-        }
-        catch (ApiException e) when (e.Status == HttpStatusCode.NotFound)
-        {
-            return null;
-        }
-    }
+    public Task<ImportDraft?> GetImport(string id) => ReadIfThere<ImportDraft>(ImportPath(id));
 
     public Task<ImportDraft> RetryImport(string id) => Read<ImportDraft>(HttpMethod.Post, $"{ImportPath(id)}/retry");
     public Task<Recipe> SaveImport(string id, Recipe recipe) => Read<Recipe>(HttpMethod.Post, $"{ImportPath(id)}/save", Json(recipe));
@@ -100,11 +117,27 @@ public sealed class RecipeApi(HttpClient http)
     public Task<BuiltInModelList> GetBuiltInModels() => Read<BuiltInModelList>(HttpMethod.Get, "api/settings/reading/models");
     public Task RemoveBuiltInModel(string id) => Send(HttpMethod.Delete, $"api/settings/reading/models/{Uri.EscapeDataString(id)}");
 
+    static string MenuPath(string id) => $"api/menus/{Uri.EscapeDataString(id)}";
+
+    static string WeekPath(DateOnly start) => $"api/weeks/{start:O}";
+
     static string ImportPath(string id) => $"api/imports/{Uri.EscapeDataString(id)}";
 
     static string RecipePath(string id) => $"api/recipes/{Uri.EscapeDataString(id)}";
 
     static JsonContent Json<T>(T value) => JsonContent.Create(value, options: RecipeJson.Options);
+
+    async Task<T?> ReadIfThere<T>(string path) where T : class
+    {
+        try
+        {
+            return await Read<T>(HttpMethod.Get, path);
+        }
+        catch (ApiException e) when (e.Status == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
 
     async Task<T> Read<T>(HttpMethod method, string path, HttpContent? content = null)
     {

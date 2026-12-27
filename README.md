@@ -2,7 +2,7 @@
 
 A self-hosted home for your recipes. One household shares one collection, and a recipe can be anything from a full list of ingredients and steps to a single sentence.
 
-This is the first working version. You can add, edit, read, search and tag recipes in the browser, and import them from websites, photos, screenshots and text. It needs a browser from the middle of 2025 or newer. There is an Android app that connects to your server. Menus and week plans come next.
+You can add, edit, read, search and tag recipes in the browser, and import them from websites, photos, screenshots and text. You can also put dishes together into menus and plan your weeks. It needs a browser from the middle of 2025 or newer. There is an Android app that connects to your server.
 
 ## Run it
 
@@ -55,6 +55,14 @@ Everyone the provider lets in gets an account the first time they sign in. Two o
 
 Once you have signed in through the provider as an admin, you can turn password sign-in off. If the provider later breaks, start the server with `ForcePasswordSignIn=true` to get back in with the first admin's password.
 
+## Plan your weeks
+
+**Week** has a place for lunch and dinner on every day. Choose a place to put a recipe, a menu or just a few words in it, such as "Leftovers". Dishes that have no day yet can wait under **Any day this week**. Choose something in the plan to move it, change how many you cook for, or add more to the same meal. A recipe opened from the plan shows the amounts for that many people.
+
+A **menu** is the dishes for one meal, such as a starter, a main and a dessert. It goes into the week as one thing, and you can use it again.
+
+Everyone in the household sees the same plan, and can change it at the same time. If a recipe or menu is deleted, its name stays in the plans it was used in.
+
 ## Use the Android app
 
 The app shows the recipes on your server, and other apps can share links, photos and screenshots to it. It needs Android 7 or newer and a connection to the server. There is no ready-made download yet, so [build it](#build-the-android-app) and install the file on your phone.
@@ -96,7 +104,7 @@ dotnet test
 
 | Folder | What is in it |
 | --- | --- |
-| `src/SonkinRecipes.Core` | The recipe format, its rules, and finding ingredients, amounts and steps in text |
+| `src/SonkinRecipes.Core` | The formats for recipes, menus and weeks, their rules, and finding ingredients, amounts and steps in text |
 | `src/SonkinRecipes.Reading` | Text recognition in pictures, for the server and the Android app |
 | `src/SonkinRecipes.UI` | All screens, in Blazor, kept separate so the Android app can use them too |
 | `src/SonkinRecipes.App` | The Android app, which shows those screens and adds sharing, the camera and sign-in through the browser |

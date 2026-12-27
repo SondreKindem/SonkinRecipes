@@ -151,6 +151,13 @@ const steps = {
     await until('the list', () => inApp(`!!document.querySelector('a.card')`));
     if (!front().includes(APP)) throw new Error('The app closed instead');
   },
+  async 'plans a dinner'() {
+    await press(inApp, 'Week');
+    await press(inApp, 'Add to Monday, dinner');
+    await until('the recipe in the open dialog', () => inApp(`(e => e && (e.click(), true))(document.querySelector('dialog:modal .opt'))`));
+    await until('the recipe on Monday', () => inApp(`document.querySelector('.day')?.innerText.includes('Fiskesuppe')`));
+    shoot('week');
+  },
   async 'takes a shared text while it is open'() {
     share(`-t text/plain --es android.intent.extra.TEXT "'Vafler: 3 egg, 5 dl mjolk og 200 g smor. Stek dem.'"`);
     await sees(inApp, 'Check the recipe');

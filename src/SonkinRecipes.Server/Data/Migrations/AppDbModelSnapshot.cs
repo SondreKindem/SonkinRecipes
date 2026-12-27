@@ -15,7 +15,7 @@ partial class AppDbModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227184837_Phones";
+    public override string LastMigrationId => "20261227231645_Planning";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -41,6 +41,20 @@ partial class AppDbModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("Imports");
+            });
+
+        modelBuilder.Entity("SonkinRecipes.Server.Data.MenuRow", b =>
+            {
+                b.Property<string>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Json")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.ToTable("Menus");
             });
 
         modelBuilder.Entity("SonkinRecipes.Server.Data.PhoneRow", b =>
@@ -156,6 +170,20 @@ partial class AppDbModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Users");
+            });
+
+        modelBuilder.Entity("SonkinRecipes.Server.Data.WeekRow", b =>
+            {
+                b.Property<string>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Json")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.ToTable("Weeks");
             });
 
         modelBuilder.Entity("SonkinRecipes.Server.Data.PhoneRow", b =>

@@ -5,7 +5,7 @@
 @inject IJSRuntime JS
 
 <PageTitle>Check the recipe</PageTitle>
-<NavigationLock ConfirmExternalNavigation="@_changed" OnBeforeInternalNavigation="ConfirmLeaving" />
+<UnsavedChanges Exist="() => _changed" Question="Leave without saving? The recipe stays under Add recipe, without your changes." />
 
 @if (_draft is { } d)
 {
@@ -268,19 +268,6 @@ else
         }
         _changed = false;
         Navigation.NavigateTo(from == "" ? "import" : $"import?from={from}");
-    }
-
-    async Task ConfirmLeaving(LocationChangingContext context)
-    {
-        if (!_changed) return;
-        try
-        {
-            if (!await JS.InvokeAsync<bool>("confirm", "Leave without saving? The recipe stays under Add recipe, without your changes.")) context.PreventNavigation();
-        }
-        catch (JSException)
-        {
-            context.PreventNavigation();
-        }
     }
 
     public void Dispose()

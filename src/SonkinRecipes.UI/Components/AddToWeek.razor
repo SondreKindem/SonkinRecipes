@@ -1,0 +1,73 @@
+@inject RecipeApi Api
+@inject NavigationManager Navigation
+
+@* Chooses a day and meal for something, and then shows that week. *@
+<Dialog Title="Add to week" OnClose="OnClose">
+    <ErrorNote Message="@_error" />
+    @if (_week is { } week)
+    {
+        <div class="row between">
+            <div><b>@week.Name</b><br /><span class="sm">@week.Dates</span></div>
+            <div class="row">
+                <button type="button" class="btn" disabled="@_busy" @onclick="() => Load(week.Start.AddDays(-7))">Previous</button>
+                <button type="button" class="btn" disabled="@_busy" @onclick="() => Load(week.Start.AddDays(7))">Next</button>
+            </div>
+        </div>
+        <div class="days">
+            @foreach (var day in week.Days)
+            {
+                @foreach (var meal in week.Meals)
+                {
+                    var there = week.At(day, meal).Select(week.TitleOf).ToList();
+                    <button type="button" disabled="@_busy" @onclick="() => Add(day, meal)">
+                        <b>@PlannedWeek.DayName(day), @PlannedWeek.MealName(meal).ToLowerInvariant()</b>
+                        <span class="sm">@(there.Count == 0 ? "Free" : $"With {string.Join(", ", there)}")</span>
+                    </button>
+                }
+            }
+            <button type="button" class="wide" disabled="@_busy" @onclick="() => Add(null, null)"><b>Any day this week</b></button>
+        </div>
+    }
+</Dialog>
+
+@code {
+    /// <summary>What to add, without a day or meal.</summary>
+    [Parameter, EditorRequired] public required PlannedMeal Entry { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    PlannedWeek? _week;
+    string? _error;
+    bool _busy;
+
+    protected override Task OnInitializedAsync() => Load(WeekPlan.StartOf(DateOnly.FromDateTime(DateTime.Today)));
+
+    async Task Load(DateOnly start)
+    {
+        _busy = true;
+        try
+        {
+            _week = await PlannedWeek.Load(Api, await Api.GetWeek(start));
+            _error = null;
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+        _busy = false;
+    }
+
+    async Task Add(DateOnly? day, string? meal)
+    {
+        _busy = true;
+        try
+        {
+            await Api.ChangeWeek(_week!.Start, entries => entries.Add(Entry with { Date = day, Meal = meal }));
+            Navigation.NavigateTo(PlannedWeek.Link(_week.Start));
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+        _busy = false;
+    }
+}

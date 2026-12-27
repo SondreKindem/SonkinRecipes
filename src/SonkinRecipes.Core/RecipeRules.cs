@@ -128,9 +128,9 @@ public static class RecipeRules
     public static bool IsWebAddress(string? value) =>
         Uri.TryCreate(value, UriKind.Absolute, out var uri) && (uri.Scheme == "http" || uri.Scheme == "https");
 
-    static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    internal static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    static List<string>? CleanList(List<string>? values)
+    internal static List<string>? CleanList(List<string>? values)
     {
         var kept = values?.Select(Clean).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         return kept is { Count: > 0 } ? kept : null;

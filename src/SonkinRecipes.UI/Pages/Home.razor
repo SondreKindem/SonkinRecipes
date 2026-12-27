@@ -1,13 +1,11 @@
 @page "/"
-@implements IDisposable
 @inject RecipeApi Api
 
 <PageTitle>Recipes</PageTitle>
 <div class="wrap">
     <div class="row between">
         <h1>Recipes</h1>
-        <input class="search" type="search" aria-label="Search recipes and ingredients" placeholder="Search recipes and ingredients"
-               value="@_search" @oninput="Search" />
+        <SearchBox Value="@_search" ValueChanged="Search" />
     </div>
     <ErrorNote Message="@_error" />
     @if (_waiting > 0)
@@ -38,7 +36,7 @@
                     {
                         <span class="pic words"><span>@(recipe.Snippet ?? recipe.Title)</span></span>
                     }
-                    <span><b>@recipe.Title</b><span class="sm">@DetailsOf(recipe)</span></span>
+                    <span><b>@recipe.Title</b><span class="sm">@Words.Details(recipe)</span></span>
                 </a>
             }
         </div>
@@ -71,7 +69,6 @@
     string _search = "";
     string? _error;
     int _waiting;
-    CancellationTokenSource _typing = new();
 
     IEnumerable<RecipeSummary> Shown => _filter is null ? _recipes! : _recipes!.Where(_filter.Matches);
 
@@ -114,21 +111,10 @@
         }
     }
 
-    async Task Search(ChangeEventArgs e)
+    Task Search(string search)
     {
-        _search = e.Value?.ToString() ?? "";
-        _typing.Cancel();
-        _typing.Dispose();
-        _typing = new();
-        try
-        {
-            await Task.Delay(200, _typing.Token);
-        }
-        catch (TaskCanceledException)
-        {
-            return;
-        }
-        await Load();
+        _search = search;
+        return Load();
     }
 
     Task ShowAll()
@@ -138,20 +124,5 @@
         return Load();
     }
 
-    static string DetailsOf(RecipeSummary r)
-    {
-        var details = string.Join(", ", new[]
-        {
-            Words.Minutes(r.Minutes), r.Servings is { } servings ? Words.Servings(servings) : null,
-        }.OfType<string>());
-        return details != "" ? details : r.DescriptionOnly ? "Description" : "Ingredients and steps";
-    }
-
     static string Pressed(bool on) => on ? "true" : "false";
-
-    public void Dispose()
-    {
-        _typing.Cancel();
-        _typing.Dispose();
-    }
 }

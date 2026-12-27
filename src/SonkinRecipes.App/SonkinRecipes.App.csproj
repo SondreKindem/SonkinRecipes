@@ -11,8 +11,8 @@
     <ApplicationTitle>Sonkin Recipes</ApplicationTitle>
     <!-- Android sees an app with another id, or signed with another key, as a different app. -->
     <ApplicationId>io.github.sondrekindem.sonkinrecipes</ApplicationId>
-    <ApplicationDisplayVersion>0.2.0</ApplicationDisplayVersion>
-    <ApplicationVersion>2</ApplicationVersion>
+    <ApplicationDisplayVersion>0.3.0</ApplicationDisplayVersion>
+    <ApplicationVersion>3</ApplicationVersion>
     <!-- One file that people can install themselves, instead of the bundle that Google Play wants. -->
     <AndroidPackageFormat>apk</AndroidPackageFormat>
   </PropertyGroup>

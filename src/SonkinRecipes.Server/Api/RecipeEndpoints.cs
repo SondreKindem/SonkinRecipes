@@ -11,7 +11,9 @@ public static class RecipeEndpoints
     {
         var recipes = routes.MapGroup("/api/recipes").RequireAuthorization();
 
-        recipes.MapGet("/", (RecipeStore store, string? q, string? tag, CancellationToken cancel) => store.List(q, tag, cancel));
+        // With one or more id, only those recipes.
+        recipes.MapGet("/", (RecipeStore store, string? q, string? tag, string[] id, CancellationToken cancel) =>
+            id.Length > 0 ? store.ListByIds(id, cancel) : store.List(q, tag, cancel));
 
         recipes.MapGet("/{id}", async (string id, RecipeStore store, CancellationToken cancel) =>
             await store.Get(id, cancel) is { } recipe ? Results.Ok(recipe) : Results.NotFound());

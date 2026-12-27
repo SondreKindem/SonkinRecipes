@@ -17,6 +17,7 @@ builder.Services.AddDbContextFactory<AppDb>(options => options.UseSqlite($"Data 
 builder.Services.AddDataProtection().SetApplicationName("SonkinRecipes").PersistKeysToFileSystem(new DirectoryInfo(data.Keys));
 builder.Services.AddSingleton<ImageStore>();
 builder.Services.AddScoped<RecipeStore>();
+builder.Services.AddScoped<PlanningStore>();
 builder.Services.AddSignIn();
 builder.Services.AddImports();
 builder.Services.ConfigureHttpJsonOptions(options => RecipeJson.Configure(options.SerializerOptions));
@@ -68,6 +69,7 @@ app.MapSession();
 app.MapPhones();
 app.MapSettings();
 app.MapRecipes();
+app.MapPlanning();
 app.MapImports();
 app.MapGroup("/api").MapFallback(() => Results.NotFound());
 app.MapRazorComponents<App>()
