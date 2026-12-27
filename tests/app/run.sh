@@ -17,5 +17,6 @@ DataPath=$(mktemp -d) SetupCode=test-code ASPNETCORE_ENVIRONMENT=Development ASP
 export PATH="$ANDROID_HOME/platform-tools:$PATH"
 timeout 300 adb wait-for-device shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done' || { tail -40 emulator.log; exit 1; }
 timeout 120 sh -c 'until curl -sf http://localhost:8080/healthz; do sleep 1; done'
-adb shell 'settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; input keyevent 82'
+# A phone that has just started is slow, and Android would cover the app with questions about that.
+adb shell 'settings put global hide_error_dialogs 1; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; input keyevent 82'
 node tests/app/app.test.mjs "$apk" "$shots"

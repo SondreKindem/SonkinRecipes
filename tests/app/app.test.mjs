@@ -89,8 +89,9 @@ await api(`/api/recipes/${soup.id}/images`, readFileSync(PICTURE), 'image/png');
 adb('install', '-r', apk);
 const activity = sh(`cmd package resolve-activity --brief -c android.intent.category.LAUNCHER ${APP} | tail -1`);
 // Keeps Chrome's welcome screens out of the way.
-sh(`echo "chrome --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line`);
+sh(`echo "chrome --disable-fre --remote-allow-origins=* --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line`);
 sh('am set-debug-app --persistent com.android.chrome');
+console.log(`Browser ${sh('dumpsys package com.android.chrome | grep -m1 versionName')}, web view ${sh('dumpsys webviewupdate | grep -m1 "Current WebView package"')}`);
 adb('logcat', '-c');
 
 const steps = {
