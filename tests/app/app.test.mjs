@@ -95,7 +95,10 @@ const activity = sh(`cmd package resolve-activity --brief -c android.intent.cate
 // Keeps Chrome's welcome screens out of the way.
 sh(`echo "chrome --disable-fre --remote-allow-origins=* --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line`);
 sh('am set-debug-app --persistent com.android.chrome');
-console.log(`Browser ${sh('dumpsys package com.android.chrome | grep -m1 versionName')}, web view ${sh('dumpsys webviewupdate | grep -m1 "Current WebView package"')}`);
+const browser = sh('dumpsys package com.android.chrome | grep -m1 versionName').split('=')[1];
+// .NET needs Chrome 137 or newer. Real phones update it, but the emulator for an older Android keeps the one it came with.
+const oldBrowser = parseInt(browser) < 137;
+console.log(`Browser ${browser}, web view ${sh('dumpsys webviewupdate | grep -m1 "Current WebView package"')}`);
 adb('logcat', '-c');
 
 const steps = {
@@ -116,6 +119,16 @@ const steps = {
   },
   async 'signs in through the browser'() {
     await press(inApp, 'Sign in with the browser');
+    if (oldBrowser) {
+      // The pages do not run in this browser, so this does what they would have done.
+      await sees(inBrowser, 'Update your browser');
+      shoot('old-browser');
+      const asked = new URL(await inBrowser('location.href')).searchParams;
+      const { code } = await api('/api/auth/phone/code', { challenge: asked.get('challenge'), name: asked.get('phone') });
+      await inBrowser(`void (location.href = 'sonkinrecipes://signed-in?code=${encodeURIComponent(code)}')`);
+      await sees(inApp, 'Fiskesuppe');
+      return;
+    }
     await fill(inBrowser, 'input[autocomplete=username]', 'sam');
     await fill(inBrowser, 'input[type=password]', PASSWORD);
     shoot('browser-sign-in');

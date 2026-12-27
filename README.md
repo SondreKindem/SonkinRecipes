@@ -2,7 +2,7 @@
 
 A self-hosted home for your recipes. One household shares one collection, and a recipe can be anything from a full list of ingredients and steps to a single sentence.
 
-This is the first working version. You can add, edit, read, search and tag recipes in the browser, and import them from websites, photos, screenshots and text. There is an Android app that connects to your server. Menus and week plans come next.
+This is the first working version. You can add, edit, read, search and tag recipes in the browser, and import them from websites, photos, screenshots and text. It needs a browser from the middle of 2025 or newer. There is an Android app that connects to your server. Menus and week plans come next.
 
 ## Run it
 
