@@ -17,6 +17,8 @@
     <p id="starting" role="status">Opening your recipes…</p>
     <Routes @rendermode="ClientOnly" />
     <div id="blazor-error-ui">Something went wrong. <a href="">Reload the page</a></div>
+    @* Browsers leave out crypto.subtle on plain http:// addresses at home, and .NET then refuses to start. It only checks that it is there. *@
+    <script>if (!crypto.subtle) Object.defineProperty(crypto, "subtle", { value: {} });</script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>
 
