@@ -6,10 +6,16 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <None Update="Import/test-picture.png" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AngleSharp" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <ProjectReference Include="../SonkinRecipes.Reading/SonkinRecipes.Reading.csproj" />
     <ProjectReference Include="../SonkinRecipes.Web/SonkinRecipes.Web.csproj" />
   </ItemGroup>
 

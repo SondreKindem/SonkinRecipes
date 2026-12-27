@@ -74,6 +74,19 @@
                 </div>
             </div>
         </div>
+        @if (r.Source?.Warnings is { Count: > 0 } warnings)
+        {
+            <div class="note">
+                <p><b>Not checked yet</b></p>
+                <ul>
+                    @foreach (var warning in warnings)
+                    {
+                        <li>@warning</li>
+                    }
+                </ul>
+                <div><button type="button" class="txt" disabled="@_busy" @onclick="MarkChecked">Mark as checked</button></div>
+            </div>
+        }
         @if (r.HasStructure())
         {
             <div class="@(r.Ingredients is null || r.Steps is null ? "" : "two")">
@@ -133,6 +146,22 @@
         {
             <p class="sm">Nutrition: @r.Nutrition</p>
         }
+        @if (Originals.Count > 0 || r.Source?.OriginalText is not null)
+        {
+            <details>
+                <summary>Show the original</summary>
+                <div class="stack">
+                    @foreach (var image in Originals)
+                    {
+                        <img class="paper" src="@Api.ImageUrl(r.Id, image.Id)" alt="@(image.Caption ?? "The original")" loading="lazy" />
+                    }
+                    @if (Originals.Count == 0)
+                    {
+                        <p class="quote asis">@r.Source!.OriginalText</p>
+                    }
+                </div>
+            </details>
+        }
     }
 </div>
 
@@ -148,6 +177,8 @@
 
     string? SourceName => _recipe?.Source is not { } source ? null
         : string.Join(", ", new[] { source.Author, source.Name ?? (Uri.TryCreate(source.Url, UriKind.Absolute, out var url) ? url.Host : null) }.OfType<string>()) is { Length: > 0 } name ? name : null;
+
+    List<RecipeImage> Originals => _recipe?.Images?.Where(i => i.Role == ImageRoles.Original && i.File is not null).ToList() ?? [];
 
     List<(string Label, decimal Minutes)> Times => new (string Label, decimal? Minutes)[]
         {
@@ -176,6 +207,21 @@
         var factor = _recipe!.Servings is { } original ? _servings / original : 1;
         var amount = factor == 1 ? parts.Amount : IngredientParser.Scale(item, factor);
         return ($"{amount} {parts.Unit}".Trim(), parts.Name);
+    }
+
+    async Task MarkChecked()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            _recipe = await Api.Update(_recipe! with { Source = _recipe.Source! with { Warnings = null } });
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+        _busy = false;
     }
 
     async Task Delete()

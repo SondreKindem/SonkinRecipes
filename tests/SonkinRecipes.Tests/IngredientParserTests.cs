@@ -18,6 +18,11 @@ public class IngredientParserTests
     [InlineData("1 000 g mel", 1000, null, "g", "mel")]
     [InlineData("4 eggs", 4, null, null, "eggs")]
     [InlineData("2 store løk (hakket)", 2, null, null, "store løk")]
+    [InlineData("en pose tacokrydder", 1, null, "pose", "tacokrydder")]
+    [InlineData("halvannen dl melk", 1.5, null, "dl", "melk")]
+    [InlineData("En halv finhakket paprika", 0.5, null, null, "finhakket paprika")]
+    [InlineData("to store egg", 2, null, null, "store egg")]
+    [InlineData("a pinch of salt", 1, null, "pinch", "of salt")]
     [InlineData("2 ts. kardemomme", 2, null, "ts", "kardemomme")]
     public void Reads_amount_unit_and_food(string line, double amount, double? max, string? unit, string item)
     {
@@ -32,6 +37,9 @@ public class IngredientParserTests
     [Theory]
     [InlineData("salt and pepper")]
     [InlineData("a good lump of butter")]
+    [InlineData("en stor løk")]
+    [InlineData("to taste")]
+    [InlineData("fire roasted tomatoes")]
     [InlineData("7up")]
     [InlineData("0 g sugar")]
     [InlineData("1/0 cup milk")]
@@ -49,6 +57,7 @@ public class IngredientParserTests
     [InlineData("2-3 tbsp chopped dill", "2-3", "tbsp", "chopped dill")]
     [InlineData("1½ dl melk", "1½", "dl", "melk")]
     [InlineData("4 eggs", "4", "", "eggs")]
+    [InlineData("en pose krydder", "en", "pose", "krydder")]
     [InlineData("salt", "", "", "salt")]
     public void Splits_into_columns_and_back(string line, string amount, string unit, string name)
     {

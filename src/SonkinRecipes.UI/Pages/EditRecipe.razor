@@ -24,123 +24,11 @@ else
         <div class="wrap">
             <div class="panel form">
                 <h1>@Heading</h1>
-                <label>Title<input type="text" required maxlength="@RecipeRules.MaxTitleLength" @bind="d.Title" /></label>
-                <div class="field">
-                    <span class="label" id="kind">Keep it as</span>
-                    <div class="seg" role="group" aria-labelledby="kind">
-                        <button type="button" aria-pressed="@(d.DescriptionOnly ? "false" : "true")" @onclick="d.KeepAsIngredientsAndSteps">Ingredients and steps</button>
-                        <button type="button" aria-pressed="@(d.DescriptionOnly ? "true" : "false")" @onclick="d.KeepAsDescription">Plain description</button>
-                    </div>
-                </div>
-                @if (d.DescriptionOnly)
-                {
-                    <label>
-                        Description
-                        <textarea rows="11" placeholder="Write anything. One sentence is enough." @bind="d.Description"></textarea>
-                    </label>
-                }
-                <div class="meta">
-                    <label>Servings<input type="text" inputmode="decimal" placeholder="Not given" @bind="d.Servings" /></label>
-                    <label>Total minutes<input type="text" inputmode="decimal" placeholder="Not given" @bind="d.TotalMinutes" /></label>
-                </div>
-                @if (!d.DescriptionOnly)
-                {
-                    <section class="list">
-                        <h2>Ingredients</h2>
-                        <div class="er heads" aria-hidden="true"><span>Amount</span><span>Unit</span><span>Ingredient</span></div>
-                        @foreach (var group in d.Ingredients)
-                        {
-                            <div class="list" @key="group">
-                                @if (d.Ingredients.Count > 1 || group.Name != "")
-                                {
-                                    <input class="group" type="text" aria-label="Name of this part" placeholder="Name of this part, such as Sauce" @bind="group.Name" />
-                                }
-                                @foreach (var line in group.Items)
-                                {
-                                    <div class="er" @key="line">
-                                        <input type="text" aria-label="Amount" @bind="line.Amount" />
-                                        <input type="text" aria-label="Unit" autocapitalize="none" @bind="line.Unit" />
-                                        <input type="text" aria-label="Ingredient" @bind="line.Name" />
-                                        <button type="button" class="x" aria-label="Remove ingredient" @onclick="() => Remove(d.Ingredients, group, line)">×</button>
-                                    </div>
-                                }
-                                <div class="row">
-                                    <button type="button" class="btn" @onclick="() => group.Items.Add(new())">Add ingredient</button>
-                                    <PasteLines Label="One ingredient on each line" OnLines="lines => AddIngredients(group, lines)" />
-                                </div>
-                            </div>
-                        }
-                        <div><button type="button" class="txt" @onclick="() => d.Ingredients.Add(new(null, [new()]))">Add another part, such as a sauce</button></div>
-                    </section>
-                    <section class="list">
-                        <h2>Steps</h2>
-                        @foreach (var group in d.Steps)
-                        {
-                            <div class="list" @key="group">
-                                @if (d.Steps.Count > 1 || group.Name != "")
-                                {
-                                    <input class="group" type="text" aria-label="Name of this part" placeholder="Name of this part, such as Sauce" @bind="group.Name" />
-                                }
-                                @foreach (var line in group.Items)
-                                {
-                                    <div class="es" @key="line">
-                                        <textarea rows="2" aria-label="Step" @bind="line.Text"></textarea>
-                                        <button type="button" class="x" aria-label="Remove step" @onclick="() => Remove(d.Steps, group, line)">×</button>
-                                    </div>
-                                }
-                                <div class="row">
-                                    <button type="button" class="btn" @onclick="() => group.Items.Add(new())">Add step</button>
-                                    <PasteLines Label="One step on each line" OnLines="lines => AddSteps(group, lines)" />
-                                </div>
-                            </div>
-                        }
-                        <div><button type="button" class="txt" @onclick="() => d.Steps.Add(new(null, [new()]))">Add another part</button></div>
-                    </section>
-                }
-                <section class="list">
-                    <h2>Picture</h2>
-                    <div class="row">
-                        @if (PictureUrl is { } picture)
-                        {
-                            <img class="thumb" src="@picture" alt="Chosen picture" />
-                        }
-                        <label class="btn file">
-                            @(PictureUrl is null ? "Choose a picture" : "Change picture")
-                            <InputFile OnChange="ChoosePicture" accept="image/*" />
-                        </label>
-                        @if (PictureUrl is not null)
-                        {
-                            <button type="button" class="btn" @onclick="RemovePicture">Remove</button>
-                        }
-                        @if (_reading)
-                        {
-                            <span class="sm" role="status">Reading the picture…</span>
-                        }
-                    </div>
-                    <ErrorNote Message="@_pictureError" />
-                </section>
-                <label>Tags<input type="text" placeholder="Dinner, Quick" @bind="d.Tags" /></label>
-                <details open="@_moreOpen">
-                    <summary>More details</summary>
-                    <div class="form">
-                        @if (!d.DescriptionOnly)
-                        {
-                            <label>Introduction<textarea rows="3" @bind="d.Description"></textarea></label>
-                        }
-                        <label>Our notes<textarea rows="3" placeholder="What you changed, or would do differently" @bind="d.Notes"></textarea></label>
-                        <div class="meta">
-                            <label>Preparation minutes<input type="text" inputmode="decimal" @bind="d.PrepMinutes" /></label>
-                            <label>Cooking minutes<input type="text" inputmode="decimal" @bind="d.CookMinutes" /></label>
-                        </div>
-                        <label>How much it makes, in words<input type="text" placeholder="A big pot" @bind="d.Yield" /></label>
-                        <label>Nutrition<input type="text" placeholder="520 kcal per serving" @bind="d.Nutrition" /></label>
-                        <div class="meta">
-                            <label>From, such as a book or website<input type="text" @bind="d.SourceName" /></label>
-                            <label>Written by<input type="text" @bind="d.SourceAuthor" /></label>
-                        </div>
-                        <label>Link to the original<input type="text" inputmode="url" placeholder="https://" @bind="d.SourceUrl" /></label>
-                    </div>
-                </details>
+                <RecipeFields Draft="d" OnChange="() => _changed = true">
+                    <Picture>
+                        <PictureField @ref="_picture" Recipe="_recipe!" OnChange="() => _changed = true" />
+                    </Picture>
+                </RecipeFields>
             </div>
         </div>
         <div class="bar">
@@ -152,26 +40,21 @@ else
                 }
             </div>
             <a class="btn" href="@(Id is null ? "" : $"recipes/{Id}")">Cancel</a>
-            <button type="submit" class="btn pri" disabled="@(_busy || _reading)">Save recipe</button>
+            <button type="submit" class="btn pri" disabled="@_busy">Save recipe</button>
         </div>
     </form>
 }
 
 @code {
-    const int PictureSize = 1600;
-
     [Parameter] public string? Id { get; set; }
 
     Recipe? _recipe;
     RecipeDraft? _draft;
-    byte[]? _newPicture;
-    string? _newPictureUrl, _error, _pictureError;
-    bool _removePicture, _changed, _busy, _reading, _missing, _conflict, _moreOpen;
+    PictureField? _picture;
+    string? _error;
+    bool _changed, _busy, _missing, _conflict;
 
     string Heading => Id is null ? "New recipe" : "Edit recipe";
-
-    string? PictureUrl => _newPictureUrl
-        ?? (!_removePicture && _recipe?.Cover() is { } cover ? Api.ImageUrl(_recipe.Id, cover.Id) : null);
 
     protected override async Task OnInitializedAsync()
     {
@@ -190,10 +73,6 @@ else
             return;
         }
         _draft = new RecipeDraft(_recipe);
-        // Do not hide details that are already filled in.
-        _moreOpen = _recipe.Notes is not null || _recipe.PrepMinutes is not null || _recipe.CookMinutes is not null
-            || _recipe.Yield is not null || _recipe.Nutrition is not null || (_recipe.HasStructure() && _recipe.Description is not null)
-            || _recipe.Source is { Url: not null } or { Name: not null } or { Author: not null };
     }
 
     async Task Save()
@@ -218,11 +97,7 @@ else
             _recipe = recipe.Id == "" ? await Api.Add(recipe) : await Api.Update(recipe);
             saved = true;
 
-            var oldCover = _recipe.Cover();
-            if (_newPicture is not null) _recipe = await Api.AddImage(_recipe.Id, _newPicture);
-            _newPicture = null;
-            if (oldCover is not null && (_newPictureUrl is not null || _removePicture))
-                _recipe = await Api.DeleteImage(_recipe.Id, oldCover.Id);
+            if (_picture is not null) _recipe = await _picture.Save(_recipe);
 
             _changed = false;
             Navigation.NavigateTo($"recipes/{_recipe.Id}", replace: true);
@@ -239,59 +114,6 @@ else
     {
         _recipe!.UpdatedAt = null;
         await Save();
-    }
-
-    async Task ChoosePicture(InputFileChangeEventArgs e)
-    {
-        _pictureError = null;
-        _reading = true;
-        try
-        {
-            // The browser makes the picture smaller, which also strips the place it was taken.
-            // It never answers for a file it cannot open, hence the time limit.
-            var file = await e.File.RequestImageFileAsync("image/jpeg", PictureSize, PictureSize).AsTask().WaitAsync(TimeSpan.FromSeconds(20));
-            using var copy = new MemoryStream();
-            await using var stream = file.OpenReadStream(maxAllowedSize: 15 * 1024 * 1024);
-            await stream.CopyToAsync(copy);
-            if (copy.Length == 0) throw new IOException("Empty picture");
-            _newPicture = copy.ToArray();
-            _newPictureUrl = "data:image/jpeg;base64," + Convert.ToBase64String(_newPicture);
-            _changed = true;
-        }
-        catch (Exception ex) when (ex is TimeoutException or IOException or JSException)
-        {
-            _pictureError = "This browser cannot open that picture. Try a JPEG or PNG.";
-        }
-        _reading = false;
-    }
-
-    void RemovePicture()
-    {
-        _newPicture = null;
-        _newPictureUrl = null;
-        _removePicture = true;
-        _changed = true;
-    }
-
-    void Remove<T>(List<RecipeDraft.Group<T>> groups, RecipeDraft.Group<T> group, T line)
-    {
-        _changed = true;
-        group.Items.Remove(line);
-        if (group.Items.Count == 0 && groups.Count > 1) groups.Remove(group);
-    }
-
-    void AddIngredients(RecipeDraft.Group<RecipeDraft.IngredientLine> group, List<string> lines)
-    {
-        group.Items.RemoveAll(i => i.Read() is null);
-        group.Items.AddRange(lines.Select(l => new RecipeDraft.IngredientLine(IngredientParser.Parse(l))));
-        _changed = true;
-    }
-
-    void AddSteps(RecipeDraft.Group<RecipeDraft.StepLine> group, List<string> lines)
-    {
-        group.Items.RemoveAll(s => string.IsNullOrWhiteSpace(s.Text));
-        group.Items.AddRange(lines.Select(l => new RecipeDraft.StepLine { Text = l }));
-        _changed = true;
     }
 
     async Task ConfirmLeaving(LocationChangingContext context)

@@ -11,6 +11,10 @@
             <span>Signed in as @User.Name</span>
             <button type="button" class="btn" @onclick="SignOut">Sign out</button>
         </div>
+        @if (User.IsAdmin)
+        {
+            <ReadingSettingsForm />
+        }
         @if (User.IsAdmin && _settings is { } s)
         {
             <form class="form" @onsubmit="Save">
@@ -50,7 +54,7 @@
                 </label>
                 <ErrorNote Message="@_error" />
                 <div class="row">
-                    <button type="submit" class="btn pri" disabled="@_busy">Save settings</button>
+                    <button type="submit" class="btn pri" disabled="@_busy">Save login settings</button>
                     @if (_saved)
                     {
                         <span role="status">Saved</span>

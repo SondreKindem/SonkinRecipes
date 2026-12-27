@@ -1,0 +1,105 @@
+@inject RecipeApi Api
+
+@if (_settings is { } s)
+{
+    <form class="form" @onsubmit="Save">
+        <div class="stack">
+            <h2>Reading recipes from pictures</h2>
+            <p>Choose what your server can handle.</p>
+        </div>
+        <fieldset class="options" aria-label="Reading recipes from pictures">
+            @foreach (var (mode, name, details) in Choices)
+            {
+                <label class="option">
+                    <input type="radio" name="reading" checked="@(s.Mode == mode)" @onchange="() => Choose(mode)" />
+                    <span>@name<span class="sm">@details</span></span>
+                </label>
+            }
+        </fieldset>
+        @if (ReadingModes.UsesAi(s.Mode))
+        {
+            <p class="note">The model must be able to see pictures. The service must offer an OpenAI-style API, as Ollama, llama.cpp and most online services do. It also helps with web pages and texts that have no clear ingredient list.</p>
+            <label>
+                Address of the AI service
+                <input type="text" inputmode="url" autocapitalize="none" placeholder="@(s.Mode == ReadingModes.LocalAi ? "http://192.168.1.20:11434/v1" : "https://api.example.com/v1")" @bind="s.AiAddress" />
+            </label>
+            <label>Model<input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@(s.Mode == ReadingModes.LocalAi ? "qwen3-vl:4b" : "")" @bind="s.AiModel" /></label>
+            <label>
+                Key@(s.Mode == ReadingModes.LocalAi ? ", if it needs one" : "")
+                <input type="password" autocomplete="off" placeholder="@(s.HasAiKey ? "Saved. Leave empty to keep it." : "")" @bind="s.AiKey" />
+            </label>
+        }
+        <label class="check">
+            <input type="checkbox" @bind="s.InBrowser" />
+            <span>Let browsers do the text recognition<span class="sm">Takes that work off your server. Each browser downloads about 10 MB the first time, and an older phone can be slow. If a browser cannot do it, your server does what you chose above.</span></span>
+        </label>
+        <ErrorNote Message="@_error" />
+        <div class="row">
+            <button type="submit" class="btn pri" disabled="@_busy">Save reading settings</button>
+            @if (ReadingModes.UsesAi(s.Mode))
+            {
+                <button type="button" class="btn" disabled="@_busy" @onclick="Test">Test the AI service</button>
+            }
+            @if (_message is not null)
+            {
+                <span role="status">@_message</span>
+            }
+        </div>
+    </form>
+}
+else
+{
+    <ErrorNote Message="@_error" />
+}
+
+@code {
+    static readonly (string Mode, string Name, string Details)[] Choices =
+    [
+        (ReadingModes.Text, "Text recognition", "Reads printed text in a few seconds, also on a small server. Pictures stay on it."),
+        (ReadingModes.LocalAi, "AI model on your own machine", "Better at handwriting and busy pages. Needs a strong machine or some patience. Pictures stay with you."),
+        (ReadingModes.HostedAi, "AI service online", "Easy on your server. Pictures are sent to the service you choose."),
+        (ReadingModes.Off, "Off", "Your server only keeps pictures with the recipe. You fill it in yourself, unless the device can read them."),
+    ];
+
+    ReadingSettings? _settings;
+    string? _error, _message;
+    bool _busy;
+
+    protected override Task OnInitializedAsync() => Try(async () => _settings = await Api.GetReadingSettings());
+
+    void Choose(string mode)
+    {
+        _settings!.Mode = mode;
+        _message = null;
+    }
+
+    Task Save() => Try(async () =>
+    {
+        _settings = await Api.SaveReadingSettings(_settings!);
+        _message = "Saved";
+    });
+
+    Task Test() => Try(async () =>
+    {
+        _message = "Testing. A model that is starting up can need a minute.";
+        StateHasChanged();
+        var result = await Api.TestReadingSettings(_settings!);
+        _message = result.Works ? result.Message : null;
+        if (!result.Works) _error = result.Message;
+    });
+
+    async Task Try(Func<Task> action)
+    {
+        _busy = true;
+        (_error, _message) = (null, null);
+        try
+        {
+            await action();
+        }
+        catch (ApiException e)
+        {
+            (_error, _message) = (e.Message, null);
+        }
+        _busy = false;
+    }
+}

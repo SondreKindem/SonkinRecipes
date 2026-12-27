@@ -1,0 +1,157 @@
+@* The photo of the dish. It can also be cut out of a picture that the recipe was imported from. *@
+@implements IAsyncDisposable
+@inject RecipeApi Api
+@inject IJSRuntime JS
+
+<section class="list">
+    <h2>Picture</h2>
+    <div class="row">
+        @if (Shown is { } picture)
+        {
+            <img class="thumb" src="@picture" alt="Chosen picture" />
+        }
+        <label class="btn file">
+            @(Shown is null ? "Choose a picture" : "Change picture")
+            <InputFile OnChange="Choose" accept="image/*" />
+        </label>
+        @if (Original is not null && _cropping is null)
+        {
+            <button type="button" class="btn" @onclick="() => _cropping = Original">Cut out of the original</button>
+        }
+        @if (Shown is not null)
+        {
+            <button type="button" class="btn" @onclick="Remove">Remove</button>
+        }
+        @if (_reading)
+        {
+            <span class="sm" role="status">Reading the picture…</span>
+        }
+    </div>
+    @if (_cropping is { } original)
+    {
+        <div class="paste">
+            <p>Draw a frame around the dish.</p>
+            @if (Originals.Count > 1)
+            {
+                <div class="row">
+                    @foreach (var (image, number) in Originals.Select((image, i) => (image, i + 1)))
+                    {
+                        <button type="button" class="chip" aria-pressed="@(image == original ? "true" : "false")" @onclick="() => _cropping = image">Picture @number</button>
+                    }
+                </div>
+            }
+            <div class="crop" @key="original" @ref="_area"><img src="@UrlOf(original)" alt="The original" draggable="false" /><span></span></div>
+            <div class="row">
+                <button type="button" class="btn pri" @onclick="Crop">Use this part</button>
+                <button type="button" class="btn" @onclick="() => _cropping = null">Cancel</button>
+            </div>
+        </div>
+    }
+    <ErrorNote Message="@_error" />
+</section>
+
+@code {
+    const int LongestSide = 1600;
+
+    /// <summary>A stored recipe, or the draft of an import.</summary>
+    [Parameter, EditorRequired] public required Recipe Recipe { get; set; }
+    [Parameter] public string? ImportId { get; set; }
+    [Parameter] public EventCallback OnChange { get; set; }
+
+    byte[]? _new;
+    string? _newUrl, _error;
+    bool _removed, _reading;
+    RecipeImage? _cropping, _started;
+    ElementReference _area;
+    IJSObjectReference? _module;
+
+    List<RecipeImage> Originals => Recipe.Images?.Where(i => i.Role == ImageRoles.Original && i.File is not null).ToList() ?? [];
+    RecipeImage? Original => Originals.FirstOrDefault();
+
+    string? Shown => _newUrl ?? (!_removed && Recipe.Cover() is { } cover ? UrlOf(cover) : null);
+
+    string UrlOf(RecipeImage image) => ImportId is null ? Api.ImageUrl(Recipe.Id, image.Id) : Api.ImportImageUrl(ImportId, image.Id);
+
+    /// <summary>Brings the saved recipe's picture in line with what was chosen here.</summary>
+    public async Task<Recipe> Save(Recipe saved)
+    {
+        if (_reading)
+        {
+            while (_reading) await Task.Delay(100);
+            if (_error is not null) throw new ApiException(_error);
+        }
+        var old = saved.Cover();
+        if (_new is not null) saved = await Api.AddImage(saved.Id, _new);
+        _new = null;
+        if (old is not null && (_newUrl is not null || _removed)) saved = await Api.DeleteImage(saved.Id, old.Id);
+        return saved;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_cropping == _started) return;
+        _started = _cropping;
+        if (_cropping is null) return;
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SonkinRecipes.UI/pictures.js");
+            await _module.InvokeVoidAsync("startCrop", _area);
+        }
+        catch (JSException)
+        {
+            (_cropping, _error) = (null, "This browser cannot cut out a part of the picture.");
+            StateHasChanged();
+        }
+    }
+
+    async Task Choose(InputFileChangeEventArgs e)
+    {
+        _error = null;
+        _reading = true;
+        var picture = await BrowserPictures.Read(e.File, LongestSide);
+        _reading = false;
+        if (picture is null) _error = BrowserPictures.CannotOpen;
+        else await Use(picture);
+    }
+
+    async Task Crop()
+    {
+        _error = null;
+        byte[]? part = null;
+        try
+        {
+            part = await _module!.InvokeAsync<byte[]?>("crop", _area, LongestSide);
+        }
+        catch (JSException)
+        {
+            // Treated like a frame that is too small, since a new one may work.
+        }
+        if (part is not null) await Use(part);
+        else _error = "Draw a larger frame first.";
+    }
+
+    Task Use(byte[] picture)
+    {
+        _new = picture;
+        _newUrl = "data:image/jpeg;base64," + Convert.ToBase64String(picture);
+        _cropping = null;
+        return OnChange.InvokeAsync();
+    }
+
+    Task Remove()
+    {
+        (_new, _newUrl, _removed) = (null, null, true);
+        return OnChange.InvokeAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_module is not null) await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+}

@@ -23,14 +23,25 @@ public static partial class IngredientParser
         "oz", "ounce", "ounces", "lb", "lbs", "pound", "pounds", "pint", "pints", "quart", "quarts",
         "tsp", "teaspoon", "teaspoons", "tbsp", "tbs", "tablespoon", "tablespoons", "cup", "cups",
         "ts", "teskje", "teskjeer", "ss", "spiseskje", "spiseskjeer", "kopp", "kopper", "krm",
-        "pinch", "pinches", "handful", "handfuls", "clove", "cloves", "slice", "slices", "tin", "tins", "can", "cans",
+        "msk", "tsk", "spsk", "pinch", "pinches", "handful", "handfuls", "clove", "cloves", "slice", "slices", "tin", "tins", "can", "cans",
         "jar", "jars", "pack", "packs", "packet", "packets", "bunch", "bunches", "sprig", "sprigs", "stick", "sticks",
-        "stk", "klype", "klyper", "neve", "never", "fedd", "skive", "skiver", "boks", "bokser", "glass",
+        "stk", "klype", "klyper", "neve", "never", "håndfull", "håndfuller", "fedd", "skive", "skiver", "boks", "bokser", "glass",
         "pakke", "pakker", "pk", "pose", "poser", "bunt", "bunter", "kvist", "kvister", "beger", "dråper",
     };
 
     // One number: "1 1/2", "1/2", "1½", "½", "1 000", "2,5", "2".
     const string Number = @"(?:\d+\s+\d+/\d+|\d+/\d+|\d+\s?[" + Fractions + "]|[" + Fractions + @"]|\d{1,3}(?:[ \u00A0]\d{3})+(?!\d)|\d+[.,]\d+|\d+)";
+
+    // Many recipes spell small numbers out. The longer ones come first, so "en halv" is not read as "en".
+    static readonly Dictionary<string, decimal> NumberWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["en halv"] = .5m, ["et halvt"] = .5m, ["ei halv"] = .5m, ["half a"] = .5m, ["halvannen"] = 1.5m, ["halvannet"] = 1.5m,
+        ["en"] = 1, ["et"] = 1, ["ei"] = 1, ["one"] = 1, ["a"] = 1, ["an"] = 1, ["to"] = 2, ["two"] = 2,
+        ["tre"] = 3, ["three"] = 3, ["fire"] = 4, ["four"] = 4, ["fem"] = 5, ["five"] = 5, ["seks"] = 6, ["six"] = 6,
+    };
+
+    [GeneratedRegex(@"^(?:en halv|et halvt|ei halv|half a|halvannen|halvannet|one|to(?!\s+(?:taste|serve))|two|tre|three|fire(?!\s+roasted)|four|fem|five|seks|six|(?<article>en|et|ei|an|a))\s+(?<next>\p{L}+)", RegexOptions.IgnoreCase)]
+    private static partial Regex NumberWord();
 
     [GeneratedRegex(@"^(?<min>" + Number + @")(?:\s*(?:-|–|—|to\b|til\b)\s*(?<max>" + Number + "))?", RegexOptions.IgnoreCase)]
     private static partial Regex AmountPattern();
@@ -82,7 +93,9 @@ public static partial class IngredientParser
         if (amount == "" && unit == "") return Parse(name);
 
         var text = string.Join(' ', new[] { amount, unit, name }.Where(p => p != ""));
-        if (!TryReadAmount(amount, out var min, out var max, out var length) || length != amount.Length)
+        // An amount in words is only one when something follows it.
+        if ((!TryReadAmount(amount, out var min, out var max, out var length) || length != amount.Length)
+            && (!TryReadAmount(text, out min, out max, out length) || length != amount.Length))
             return new Ingredient { Text = text };
         return new Ingredient { Text = text, Amount = min, AmountMax = max, Unit = unit == "" ? null : unit, Item = FoodIn(name) };
     }
@@ -115,6 +128,14 @@ public static partial class IngredientParser
         min = 0;
         max = null;
         length = 0;
+        // "A pinch of salt" has an amount, but "a good lump of butter" does not.
+        if (NumberWord().Match(text) is { Success: true } word && (!word.Groups["article"].Success || Units.Contains(word.Groups["next"].Value)))
+        {
+            length = word.Groups["next"].Index;
+            while (char.IsWhiteSpace(text[length - 1])) length--;
+            min = NumberWords[text[..length]];
+            return true;
+        }
         var match = AmountPattern().Match(text);
         if (!match.Success || ReadNumber(match.Groups["min"].Value) is not { } low || low <= 0) return false;
         // The number goes on, as in "2.5.1" or "1/2/3".

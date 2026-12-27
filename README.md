@@ -2,7 +2,7 @@
 
 A self-hosted home for your recipes. One household shares one collection, and a recipe can be anything from a full list of ingredients and steps to a single sentence.
 
-This is the first working version. You can add, edit, read, search and tag recipes in the browser. Importing from websites and photos, the Android app, menus and week plans come next.
+This is the first working version. You can add, edit, read, search and tag recipes in the browser, and import them from websites, photos, screenshots and text. The Android app, menus and week plans come next.
 
 ## Run it
 
@@ -16,6 +16,25 @@ docker compose logs recipes
 ```
 
 The log shows a **setup code**. Open <http://localhost:8080>, enter the code and create the first admin. The code changes each time the server restarts, until there is an admin.
+
+## Import recipes
+
+**Add recipe** takes a link, pictures of one recipe, or pasted text. What was read opens as a draft, so you can check it before saving. Lines from a picture are shown beside that part of the picture, and amounts that were hard to read are marked. The original is kept with the recipe.
+
+The server opens links itself and only connects to addresses on the public internet. Some websites block this. A screenshot or the copied text works for those.
+
+An admin chooses in **Settings** how pictures are read:
+
+| Choice | Where pictures go | What it needs |
+| --- | --- | --- |
+| Text recognition (default) | They stay on the server | About 500 MB of memory for a few seconds per picture. Reads printed text. |
+| AI model on your own machine | To the address you enter | [Ollama](https://ollama.com), llama.cpp or similar, with a model that can see pictures |
+| AI service online | To the service you choose | An address and a key for an OpenAI-style API |
+| Off | They stay on the server | Nothing. You type the recipe with the picture beside you. |
+
+The text recognition can also run on the device in your hand. In browsers it is off until you tick **Let browsers do the text recognition**. Each browser then downloads about 10 MB the first time, and hands the picture to the server if it cannot read it itself. The finished text and the picture are still kept on your server.
+
+For Ollama, the address looks like `http://192.168.1.20:11434/v1`. Give the model a context of at least 8192 tokens, for example with `OLLAMA_CONTEXT_LENGTH=8192`, since pictures take up a lot of it. Without a graphics card, one picture can take many minutes. If the AI model fails, the text recognition is used instead.
 
 ## Connect Pocket ID
 
@@ -35,7 +54,7 @@ Once you have signed in through the provider as an admin, you can turn password 
 
 ## Use HTTPS
 
-Put a reverse proxy such as Caddy, Traefik or nginx in front of port 8080. It has to pass on the original host name. Caddy and Traefik do this on their own, and nginx needs `proxy_set_header Host $host;`. Then set **Address of this server** to the `https://` address.
+Put a reverse proxy such as Caddy, Traefik or nginx in front of port 8080. It has to pass on the original host name. Caddy and Traefik do this on their own, and nginx needs `proxy_set_header Host $host;`. nginx also refuses uploads above 1 MB until you set `client_max_body_size 160m;`. Then set **Address of this server** to the `https://` address.
 
 ## Settings for the container
 
@@ -47,7 +66,7 @@ Put a reverse proxy such as Caddy, Traefik or nginx in front of port 8080. It ha
 
 ## Back up
 
-Everything is in the `/data` folder: the database, the pictures, and the keys that protect sign-ins and the client secret. Stop the container before copying it, and keep the copy private. Keep the folder on a local disk, because the database does not work reliably on a network share.
+Everything is in the `/data` folder: the database, the pictures, and the keys that protect sign-ins, the client secret and the AI key. Stop the container before copying it, and keep the copy private. Keep the folder on a local disk, because the database does not work reliably on a network share.
 
 If you use a folder of your own instead of the Docker volume, the container's user (id 1654) must be able to write to it.
 
@@ -62,10 +81,11 @@ dotnet test
 
 | Folder | What is in it |
 | --- | --- |
-| `src/SonkinRecipes.Core` | The recipe format, its rules, and reading amounts from ingredient lines |
+| `src/SonkinRecipes.Core` | The recipe format, its rules, and finding ingredients, amounts and steps in text |
+| `src/SonkinRecipes.Reading` | Text recognition in pictures, for the server and the Android app |
 | `src/SonkinRecipes.UI` | All screens, in Blazor, kept separate so the Android app can use them too |
-| `src/SonkinRecipes.Web` | Runs the screens in the browser |
-| `src/SonkinRecipes.Server` | The API, sign-in, and SQLite storage |
+| `src/SonkinRecipes.Web` | Runs the screens in the browser, and has the browser's own text recognition |
+| `src/SonkinRecipes.Server` | The API, sign-in, imports, and SQLite storage |
 
 After changing a table in `Data/AppDb.cs`, add a migration:
 
@@ -73,4 +93,4 @@ After changing a table in `Data/AppDb.cs`, add a migration:
 dotnet ef migrations add NameOfTheChange -p src/SonkinRecipes.Server -o Data/Migrations
 ```
 
-The fonts, Familjen Grotesk and Inter, are included under the SIL Open Font License.
+The fonts, Familjen Grotesk and Inter, are included under the SIL Open Font License. The text recognition models come from PaddleOCR under the Apache License 2.0. ONNX Runtime Web is included under the MIT License. See [Models](src/SonkinRecipes.Reading/Models/README.md).
