@@ -1,0 +1,282 @@
+@page "/week"
+@page "/week/{Day}"
+@using System.Globalization
+@inject RecipeApi Api
+
+<PageTitle>Week plan</PageTitle>
+<div class="wrap">
+    <ErrorNote Message="@_error" />
+    @if (_week is { } week)
+    {
+        <div class="row between">
+            <div>
+                <h1>@week.Name</h1>
+                <p class="sm">@week.Dates</p>
+            </div>
+            <div class="row">
+                @if (week.Start != WeekPlan.StartOf(Today))
+                {
+                    <a class="btn" href="week">This week</a>
+                }
+                <a class="btn" href="@PlannedWeek.Link(week.Start.AddDays(-7))">Previous</a>
+                <a class="btn" href="@PlannedWeek.Link(week.Start.AddDays(7))">Next</a>
+            </div>
+        </div>
+        @if (_moving is { } moving)
+        {
+            <div class="note row between" role="status">
+                <span>Choose the new place for <b>@moving.Title</b>. @(moving.From == week.Start ? "If something is there already, they swap." : "")</span>
+                <button type="button" class="txt" @onclick="() => _moving = null">Cancel</button>
+            </div>
+        }
+        <div class="week" style="--places: @week.Meals.Count">
+            @foreach (var day in week.Days)
+            {
+                <section class="day @(day == Today ? "now" : "")" aria-label="@PlannedWeek.DayName(day)">
+                    <header><b>@PlannedWeek.DayName(day)</b><span class="sm">@PlannedWeek.DayAndMonth(day)</span></header>
+                    @foreach (var meal in week.Meals)
+                    {
+                        @Place(week, day, meal, week.At(day, meal).ToList())
+                    }
+                </section>
+            }
+        </div>
+        <section class="stack">
+            <h2>Any day this week</h2>
+            <div class="anyday">
+                @foreach (var entry in week.AnyDay)
+                {
+                    @Meal(week, entry, null)
+                }
+                @AddButton(null, null, null)
+            </div>
+        </section>
+    }
+</div>
+
+@if (_picking is { } place)
+{
+    <Dialog Title="@(place.Date is { } date ? $"{PlannedWeek.DayName(date)}, {PlannedWeek.MealName(place.Meal).ToLowerInvariant()}" : "Any day this week")" OnClose="() => _picking = null">
+        <DishPicker Menus="true" OnPick="Pick" />
+    </Dialog>
+}
+else if (_open is { } entry && _week is not null)
+{
+    <Dialog Title="@_week.TitleOf(entry)" OnClose="() => _open = null">
+        @if (_week.DetailsOf(entry) is { Length: > 0 } details)
+        {
+            <p class="sm">@details</p>
+        }
+        @if (_week.RecipeOf(entry)?.Servings is { } usual)
+        {
+            var servings = entry.Servings ?? usual;
+            <div class="row between">
+                <span>Cook for</span>
+                <span class="step">
+                    <button type="button" aria-label="Fewer servings" disabled="@(_busy || servings <= 1)" @onclick="() => Cook(entry, Math.Max(1, servings - 1))">−</button>
+                    <span aria-live="polite">@Words.Servings(servings)</span>
+                    <button type="button" aria-label="More servings" disabled="@_busy" @onclick="() => Cook(entry, servings + 1)">+</button>
+                </span>
+            </div>
+        }
+        @if (entry.RecipeId is { } recipe)
+        {
+            <a class="btn pri" href="@Words.RecipeLink(recipe, entry.Servings)">Open recipe</a>
+        }
+        else if (entry.MenuId is { } menu)
+        {
+            <a class="btn pri" href="menus/@menu">Open menu</a>
+        }
+        <button type="button" class="btn" @onclick="() => StartMove(entry)">Move to another day</button>
+        <button type="button" class="btn" @onclick="() => StartPicking(entry.Date, entry.Meal, entry)">Choose something else</button>
+        @if (entry.Date is not null)
+        {
+            <button type="button" class="btn" @onclick="() => StartPicking(entry.Date, entry.Meal, null)">Add more to this meal</button>
+        }
+        <button type="button" class="btn remove" disabled="@_busy" @onclick="() => Remove(entry)">Remove from the week</button>
+    </Dialog>
+}
+
+@code {
+    /// <summary>Any day of the week to show, such as 2027-01-04. Without it, this week is shown.</summary>
+    [Parameter] public string? Day { get; set; }
+
+    sealed record Picking(DateOnly? Date, string? Meal, PlannedMeal? InsteadOf);
+    sealed record Moving(PlannedMeal Entry, DateOnly From, string Title);
+
+    static DateOnly Today => DateOnly.FromDateTime(DateTime.Today);
+
+    PlannedWeek? _week;
+    DateOnly _start;
+    Picking? _picking;
+    PlannedMeal? _open;
+    Moving? _moving;
+    string? _error;
+    bool _busy;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var day = DateOnly.TryParseExact(Day, "O", CultureInfo.InvariantCulture, DateTimeStyles.None, out var asked) ? asked : Today;
+        var start = WeekPlan.StartOf(day);
+        if (_week?.Start == start && _start == start) return;
+        _start = start;
+        (_picking, _open) = (null, null);
+        try
+        {
+            await Show(await Api.GetWeek(start));
+            _error = null;
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+    }
+
+    async Task Show(WeekPlan plan)
+    {
+        var week = await PlannedWeek.Load(Api, plan);
+        // The person can have gone on to another week in the meantime.
+        if (week.Start == _start) _week = week;
+    }
+
+    /// <summary>Shows a place in the week with what is planned there.</summary>
+    RenderFragment Place(PlannedWeek week, DateOnly day, string? meal, List<PlannedMeal> entries) => __builder =>
+    {
+        <div class="place">
+            @if (_moving is not null && entries.Count > 0)
+            {
+                <button type="button" class="slot target" disabled="@_busy" @onclick="() => MoveTo(day, meal)">
+                    <span class="sm">@PlannedWeek.MealName(meal)</span>
+                    <b>@string.Join(", ", entries.Select(week.TitleOf))</b>
+                </button>
+            }
+            else if (entries.Count == 0)
+            {
+                @AddButton(day, meal, PlannedWeek.MealName(meal))
+            }
+            else
+            {
+                @foreach (var entry in entries)
+                {
+                    @Meal(week, entry, PlannedWeek.MealName(meal))
+                }
+            }
+        </div>
+    };
+
+    RenderFragment Meal(PlannedWeek week, PlannedMeal entry, string? label) => __builder =>
+    {
+        <button type="button" class="slot @(entry.MenuId is null ? "" : "menu")" disabled="@(_moving is not null)" @onclick="() => _open = entry">
+            @if (label is not null)
+            {
+                <span class="sm">@label</span>
+            }
+            @if (week.RecipeOf(entry) is { CoverId: { } cover } recipe)
+            {
+                <img class="pic" src="@Api.ImageUrl(recipe.Id, cover)" alt="" loading="lazy" />
+            }
+            <b>@week.TitleOf(entry)</b>
+            @if (week.DetailsOf(entry) is { Length: > 0 } details)
+            {
+                <span class="sm">@details</span>
+            }
+        </button>
+    };
+
+    RenderFragment AddButton(DateOnly? day, string? meal, string? label) => __builder =>
+    {
+        <button type="button" class="slot free @(_moving is null ? "" : "target")" disabled="@_busy"
+                aria-label="@(_moving is null ? "Add" : "Move") to @(day is { } d ? $"{PlannedWeek.DayName(d)}, {label!.ToLowerInvariant()}" : "any day this week")"
+                @onclick="() => Choose(day, meal)">
+            @if (label is not null)
+            {
+                <span class="sm">@label</span>
+            }
+            <b>@(_moving is null ? "Add" : "Move here")</b>
+        </button>
+    };
+
+    Task Choose(DateOnly? day, string? meal)
+    {
+        if (_moving is not null) return MoveTo(day, meal);
+        StartPicking(day, meal, null);
+        return Task.CompletedTask;
+    }
+
+    void StartPicking(DateOnly? day, string? meal, PlannedMeal? insteadOf) => (_open, _picking) = (null, new(day, meal, insteadOf));
+
+    void StartMove(PlannedMeal entry) => (_open, _moving) = (null, new(entry, _start, _week!.TitleOf(entry)));
+
+    async Task Pick(PlannedMeal picked)
+    {
+        var place = _picking!;
+        _picking = null;
+        var entry = picked with { Date = place.Date, Meal = place.Meal };
+        await Change(entries =>
+        {
+            var index = place.InsteadOf is null ? -1 : entries.IndexOf(place.InsteadOf);
+            if (index < 0) entries.Add(entry);
+            else entries[index] = entry;
+        });
+    }
+
+    async Task Cook(PlannedMeal entry, decimal servings)
+    {
+        var changed = entry with { Servings = servings };
+        await Change(entries =>
+        {
+            if (entries.IndexOf(entry) is >= 0 and var index) entries[index] = changed;
+        });
+        // Still open, but only if it is still there.
+        if (_open is not null) _open = _week!.Entries.Contains(changed) ? changed : null;
+    }
+
+    async Task Remove(PlannedMeal entry)
+    {
+        _open = null;
+        await Change(entries => entries.Remove(entry));
+    }
+
+    async Task MoveTo(DateOnly? day, string? meal)
+    {
+        var (entry, from, _) = _moving!;
+        var moved = entry with { Date = day, Meal = meal };
+        if (from == _start)
+        {
+            await Change(entries =>
+            {
+                if (entry.IsAt(day, meal) || !entries.Remove(entry)) return;
+                // Whatever has no day can lie beside anything, so nothing has to make room there.
+                if (day is not null)
+                {
+                    foreach (var other in entries.Where(e => e.IsAt(day, meal))) (other.Date, other.Meal) = (entry.Date, entry.Meal);
+                }
+                entries.Add(moved);
+            });
+        }
+        else
+        {
+            // Added first, so if the second half fails it is there twice instead of being lost.
+            await Change(entries => entries.Add(moved));
+            if (_error is null) await Try(() => Api.ChangeWeek(from, entries => entries.Remove(entry)));
+        }
+        if (_error is null) _moving = null;
+    }
+
+    Task Change(Action<List<PlannedMeal>> change) => Try(async () => await Show(await Api.ChangeWeek(_start, change)));
+
+    async Task Try(Func<Task> action)
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            await action();
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+        _busy = false;
+    }
+}

@@ -9,6 +9,8 @@
             <a class="brand" href="">Sonkin Recipes</a>
             <nav aria-label="Main">
                 <NavLink href="" Match="NavLinkMatch.All">Recipes</NavLink>
+                <NavLink href="week">Week</NavLink>
+                <NavLink href="menus">Menus</NavLink>
             </nav>
             <a class="add" href="import">Add recipe</a>
             <NavLink class="cog" href="settings" aria-label="Settings">
@@ -18,6 +20,11 @@
         <main>
             <CascadingValue Value="user">@Body</CascadingValue>
         </main>
+        <nav class="tabs" aria-label="Main">
+            <NavLink href="" Match="NavLinkMatch.All"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1-2-2zM4 19a2 2 0 0 1 2-2h14"></path></svg>Recipes</NavLink>
+            <NavLink href="week"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v15H4zM4 11h16M8 3v5M16 3v5"></path></svg>Week</NavLink>
+            <NavLink href="menus"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 1-4 5-4 9h4"></path></svg>Menus</NavLink>
+        </nav>
     }
     else
     {

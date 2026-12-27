@@ -1,3 +1,6 @@
+using System.Globalization;
+using SonkinRecipes.Core;
+
 namespace SonkinRecipes.UI;
 
 /// <summary>Numbers as people say them.</summary>
@@ -13,4 +16,20 @@ public static class Words
     }
 
     public static string Servings(decimal servings) => servings == 1 ? "1 serving" : $"{servings:0.##} servings";
+
+    /// <summary>The address of a recipe, with the amounts for this many people.</summary>
+    public static string RecipeLink(string id, decimal? servings) =>
+        $"recipes/{id}" + (servings is { } count ? $"?servings={count.ToString(CultureInfo.InvariantCulture)}" : "");
+
+    /// <summary>What is worth knowing about a recipe in a list.</summary>
+    public static string Details(RecipeSummary recipe)
+    {
+        var details = string.Join(", ", new[]
+        {
+            Minutes(recipe.Minutes), recipe.Servings is { } servings ? Servings(servings) : null,
+        }.OfType<string>());
+        return details != "" ? details : recipe.DescriptionOnly ? "Description" : "Ingredients and steps";
+    }
+
+    public static string Dishes(MenuSummary menu) => menu.Dishes.Count == 0 ? "No dishes yet" : string.Join(", ", menu.Dishes);
 }

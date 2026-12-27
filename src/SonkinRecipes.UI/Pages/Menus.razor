@@ -1,0 +1,47 @@
+@page "/menus"
+@inject RecipeApi Api
+
+<PageTitle>Menus</PageTitle>
+<div class="wrap">
+    <h1>Menus</h1>
+    <ErrorNote Message="@_error" />
+    @if (_menus is not null)
+    {
+        @if (_menus.Count == 0)
+        {
+            <p>A menu is the dishes for one meal, such as a starter, a main and a dessert. You can put it in the week as one thing.</p>
+        }
+        <div class="menus">
+            @foreach (var menu in _menus)
+            {
+                <a @key="menu.Id" class="mcard" href="menus/@menu.Id">
+                    <h2>@menu.Title</h2>
+                    <span>
+                        @foreach (var dish in menu.Dishes.DefaultIfEmpty("No dishes yet"))
+                        {
+                            <span>@dish</span>
+                        }
+                    </span>
+                </a>
+            }
+            <a class="mcard new" href="menus/new"><h2>New menu</h2></a>
+        </div>
+    }
+</div>
+
+@code {
+    List<MenuSummary>? _menus;
+    string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _menus = await Api.ListMenus();
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+    }
+}

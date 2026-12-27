@@ -5,6 +5,8 @@ namespace SonkinRecipes.Server.Data;
 public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
 {
     public DbSet<RecipeRow> Recipes => Set<RecipeRow>();
+    public DbSet<MenuRow> Menus => Set<MenuRow>();
+    public DbSet<WeekRow> Weeks => Set<WeekRow>();
     public DbSet<ImportRow> Imports => Set<ImportRow>();
     public DbSet<UserRow> Users => Set<UserRow>();
     public DbSet<PhoneRow> Phones => Set<PhoneRow>();
@@ -44,6 +46,20 @@ public sealed class RecipeRow
     /// <summary>Lower-case text of everything worth searching. SQLite itself only ignores case for a to z.</summary>
     public required string SearchText { get; set; }
     public DateTime UpdatedAt { get; set; }
+}
+
+/// <summary>A menu, stored whole as JSON like recipes are.</summary>
+public sealed class MenuRow
+{
+    public required string Id { get; set; }
+    public required string Json { get; set; }
+}
+
+/// <summary>A planned week, stored whole as JSON. Its id holds the date of its first day, so a week can only be there once.</summary>
+public sealed class WeekRow
+{
+    public required string Id { get; set; }
+    public required string Json { get; set; }
 }
 
 /// <summary>An import that nobody has saved as a recipe yet, stored whole as JSON like recipes are.</summary>

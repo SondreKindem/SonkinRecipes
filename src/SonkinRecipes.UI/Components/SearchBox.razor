@@ -1,0 +1,43 @@
+@implements IDisposable
+
+@* Tells what to search for once the person has stopped typing for a moment. *@
+<input class="search" type="search" aria-label="@Label" placeholder="@Label" value="@_text" @oninput="Typed" />
+
+@code {
+    [Parameter] public string Label { get; set; } = "Search recipes and ingredients";
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    string _text = "", _told = "";
+    CancellationTokenSource _typing = new();
+
+    protected override void OnParametersSet()
+    {
+        // The page can render again while someone is typing, which must not undo what they typed.
+        if (Value != _told) _text = _told = Value;
+    }
+
+    async Task Typed(ChangeEventArgs e)
+    {
+        _text = e.Value?.ToString() ?? "";
+        _typing.Cancel();
+        _typing.Dispose();
+        _typing = new();
+        try
+        {
+            await Task.Delay(200, _typing.Token);
+        }
+        catch (TaskCanceledException)
+        {
+            return;
+        }
+        _told = _text;
+        await ValueChanged.InvokeAsync(_text);
+    }
+
+    public void Dispose()
+    {
+        _typing.Cancel();
+        _typing.Dispose();
+    }
+}

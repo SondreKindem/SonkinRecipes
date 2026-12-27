@@ -61,6 +61,8 @@
                     <p class="sm">@string.Join(", ", tags)</p>
                 }
                 <div class="row">
+                    <button type="button" class="btn pri" @onclick="() => _planning = true">Add to week</button>
+                    <button type="button" class="btn" @onclick="ShowMenus">Add to menu</button>
                     <a class="btn" href="recipes/@r.Id/edit">Edit</a>
                     @if (_confirmDelete)
                     {
@@ -164,14 +166,37 @@
         }
     }
 </div>
+@if (_planning)
+{
+    <AddToWeek Entry="new() { RecipeId = Id, Servings = _servings == _recipe?.Servings || _recipe?.Servings is null ? null : _servings }" OnClose="() => _planning = false" />
+}
+@if (_menus is not null)
+{
+    <Dialog Title="Add to menu" OnClose="() => _menus = null">
+        <div class="choices">
+            @foreach (var menu in _menus)
+            {
+                <a class="opt" href="menus/@menu.Id/edit?recipe=@Id">
+                    <RecipeThumb Mark="Menu" />
+                    <span><b>@menu.Title</b><span class="sm">@Words.Dishes(menu)</span></span>
+                </a>
+            }
+        </div>
+        <a class="btn" href="menus/new?recipe=@Id">New menu</a>
+    </Dialog>
+}
 
 @code {
     [Parameter] public required string Id { get; set; }
 
+    /// <summary>How many it is planned for, when it is opened from a week or a menu.</summary>
+    [SupplyParameterFromQuery] public decimal? Servings { get; set; }
+
     Recipe? _recipe;
+    List<MenuSummary>? _menus;
     decimal _servings;
     string? _error;
-    bool _missing, _confirmDelete, _busy;
+    bool _missing, _confirmDelete, _busy, _planning;
 
     bool CanScale => _recipe?.Ingredients?.SelectMany(g => g.Items).Any(i => i.Amount is not null) == true;
 
@@ -192,7 +217,7 @@
         {
             _recipe = await Api.Get(Id);
             _missing = _recipe is null;
-            _servings = _recipe?.Servings ?? 1;
+            _servings = _recipe?.Servings is not { } usual ? 1 : CanScale && Servings > 0 ? Servings.Value : usual;
         }
         catch (ApiException e)
         {
@@ -207,6 +232,19 @@
         var factor = _recipe!.Servings is { } original ? _servings / original : 1;
         var amount = factor == 1 ? parts.Amount : IngredientParser.Scale(item, factor);
         return ($"{amount} {parts.Unit}".Trim(), parts.Name);
+    }
+
+    async Task ShowMenus()
+    {
+        _error = null;
+        try
+        {
+            _menus = await Api.ListMenus();
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
     }
 
     async Task MarkChecked()

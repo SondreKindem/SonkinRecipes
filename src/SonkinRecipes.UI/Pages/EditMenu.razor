@@ -1,0 +1,188 @@
+@page "/menus/new"
+@page "/menus/{Id}/edit"
+@inject RecipeApi Api
+@inject NavigationManager Navigation
+
+<PageTitle>@Heading</PageTitle>
+<UnsavedChanges Exist="() => _changed" />
+
+@if (_menu is not { } m)
+{
+    <div class="wrap">
+        <ErrorNote Message="@_error" />
+        @if (_missing)
+        {
+            <h1>This menu is gone</h1>
+            <p>Someone may have deleted it. <a href="menus">Show all menus</a></p>
+        }
+    </div>
+}
+else
+{
+    <form @onsubmit="Save" @oninput="() => _changed = true">
+        <div class="wrap">
+            <div class="panel form">
+                <h1>@Heading</h1>
+                <label>Name<input type="text" required maxlength="@RecipeRules.MaxTitleLength" placeholder="Friday with friends" @bind="m.Title" /></label>
+                <label class="short">How many people<input type="number" min="1" step="any" placeholder="Not given" @bind="m.Servings" /></label>
+                @foreach (var section in m.Sections!)
+                {
+                    <section class="list">
+                        <input class="group" type="text" aria-label="Name of this course" placeholder="Name of this course" @bind="section.Name" />
+                        @foreach (var dish in section.Items)
+                        {
+                            var name = NameOf(dish);
+                            <div class="pick">
+                                <RecipeThumb Recipe="@_recipes.GetValueOrDefault(dish.RecipeId ?? "")" />
+                                <b>@name</b>
+                                <span class="tools">
+                                    <button type="button" class="x" aria-label="Move @name up" disabled="@(!CanMove(section, dish, -1))" @onclick="() => Move(section, dish, -1)">↑</button>
+                                    <button type="button" class="x" aria-label="Move @name down" disabled="@(!CanMove(section, dish, 1))" @onclick="() => Move(section, dish, 1)">↓</button>
+                                    <button type="button" class="x" aria-label="Remove @name" @onclick="() => Remove(section, dish)">×</button>
+                                </span>
+                            </div>
+                        }
+                        <div><button type="button" class="btn" @onclick="() => _adding = section">Add dish</button></div>
+                    </section>
+                }
+                <div><button type="button" class="btn" @onclick="AddCourse">Add course</button></div>
+                <label>Notes<textarea rows="3" placeholder="Such as what to prepare the day before" @bind="m.Description"></textarea></label>
+            </div>
+        </div>
+        <div class="bar">
+            <div class="grow">
+                <ErrorNote Message="@_error" />
+                @if (_conflict)
+                {
+                    <button type="button" class="txt" @onclick="Overwrite">Save mine anyway</button>
+                }
+            </div>
+            <a class="btn" href="@(Id is null ? "menus" : $"menus/{Id}")">Cancel</a>
+            <button type="submit" class="btn pri" disabled="@_busy">Save menu</button>
+        </div>
+    </form>
+}
+@if (_adding is { } course)
+{
+    <Dialog Title="Add a dish" OnClose="() => _adding = null">
+        <DishPicker WordsLabel="What is it?" WordsExample="Ice cream from the shop" OnPick="picked => Add(course, picked)" />
+    </Dialog>
+}
+
+@code {
+    [Parameter] public string? Id { get; set; }
+
+    /// <summary>A recipe to put in the menu from the start.</summary>
+    [SupplyParameterFromQuery] public string? Recipe { get; set; }
+
+    Menu? _menu;
+    Dictionary<string, RecipeSummary> _recipes = [];
+    MenuSection? _adding;
+    string? _error;
+    bool _changed, _busy, _missing, _conflict;
+
+    string Heading => Id is null ? "New menu" : "Edit menu";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var menu = Id is null ? new Menu() : await Api.GetMenu(Id);
+            if (menu is null)
+            {
+                _missing = true;
+                return;
+            }
+            menu.Sections ??= [new() { Name = "Starter" }, new() { Name = "Main" }, new() { Name = "Dessert" }];
+            _recipes = await Api.ListByIds(menu.Dishes().Select(d => d.RecipeId).Append(Recipe));
+            if (Recipe is not null && _recipes.ContainsKey(Recipe))
+            {
+                // The person can move it if it is not a main course.
+                var main = menu.Sections.Find(s => string.Equals(s.Name, "Main", StringComparison.OrdinalIgnoreCase)) ?? menu.Sections[^1];
+                main.Items.Add(new() { RecipeId = Recipe });
+                _changed = true;
+            }
+            _menu = menu;
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+    }
+
+    string NameOf(Dish dish) => dish.Text ?? _recipes.GetValueOrDefault(dish.RecipeId ?? "")?.Title ?? "Deleted recipe";
+
+    void AddCourse()
+    {
+        _menu!.Sections!.Add(new());
+        _changed = true;
+    }
+
+    async Task Add(MenuSection section, PlannedMeal picked)
+    {
+        _adding = null;
+        try
+        {
+            foreach (var (id, recipe) in await Api.ListByIds([picked.RecipeId])) _recipes[id] = recipe;
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+            return;
+        }
+        section.Items.Add(new() { RecipeId = picked.RecipeId, Text = picked.Text });
+        _changed = true;
+    }
+
+    void Remove(MenuSection section, Dish dish)
+    {
+        section.Items.RemoveAll(d => ReferenceEquals(d, dish));
+        _changed = true;
+    }
+
+    static int IndexOf(MenuSection section, Dish dish) => section.Items.FindIndex(d => ReferenceEquals(d, dish));
+
+    bool CanMove(MenuSection section, Dish dish, int step) =>
+        IndexOf(section, dish) + step is var index && index >= 0 && index < section.Items.Count
+        || CourseBeside(section, step) is not null;
+
+    MenuSection? CourseBeside(MenuSection section, int step) =>
+        _menu!.Sections!.ElementAtOrDefault(_menu.Sections!.FindIndex(s => ReferenceEquals(s, section)) + step);
+
+    /// <summary>Moves a dish one place, and on into the course beside this one when it is at the end.</summary>
+    void Move(MenuSection section, Dish dish, int step)
+    {
+        var index = IndexOf(section, dish);
+        section.Items.RemoveAt(index);
+        if (index + step >= 0 && index + step <= section.Items.Count) section.Items.Insert(index + step, dish);
+        else if (step < 0) CourseBeside(section, step)!.Items.Add(dish);
+        else CourseBeside(section, step)!.Items.Insert(0, dish);
+        _changed = true;
+    }
+
+    async Task Save()
+    {
+        if (_busy) return;
+        _error = null;
+        _conflict = false;
+        _busy = true;
+        try
+        {
+            var saved = Id is null ? await Api.AddMenu(_menu!) : await Api.UpdateMenu(_menu!);
+            _changed = false;
+            Navigation.NavigateTo($"menus/{saved.Id}", replace: true);
+        }
+        catch (ApiException e)
+        {
+            _conflict = e.Status == System.Net.HttpStatusCode.Conflict;
+            _error = e.Message;
+        }
+        _busy = false;
+    }
+
+    async Task Overwrite()
+    {
+        _menu!.UpdatedAt = null;
+        await Save();
+    }
+}

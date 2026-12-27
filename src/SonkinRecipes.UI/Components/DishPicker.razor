@@ -1,0 +1,107 @@
+@inject RecipeApi Api
+
+@* Chooses a recipe, a menu or a few words. *@
+<div class="seg" role="group" aria-label="What to add">
+    <button type="button" aria-pressed="@Pressed(Tab.Recipes)" @onclick="() => _tab = Tab.Recipes">Recipes</button>
+    @if (Menus)
+    {
+        <button type="button" aria-pressed="@Pressed(Tab.Menus)" @onclick="ShowMenus">Menus</button>
+    }
+    <button type="button" aria-pressed="@Pressed(Tab.Words)" @onclick="() => _tab = Tab.Words">Something else</button>
+</div>
+<ErrorNote Message="@_error" />
+@if (_tab == Tab.Recipes)
+{
+    <SearchBox Value="@_search" ValueChanged="Search" />
+    @if (_recipes is { Count: 0 })
+    {
+        <p>@(_search == "" ? "There are no recipes yet." : "No recipes match.")</p>
+    }
+    <div class="choices">
+        @foreach (var recipe in _recipes ?? [])
+        {
+            <button @key="recipe.Id" type="button" class="opt" @onclick="() => OnPick.InvokeAsync(new() { RecipeId = recipe.Id })">
+                <RecipeThumb Recipe="recipe" />
+                <span><b>@recipe.Title</b><span class="sm">@Words.Details(recipe)</span></span>
+            </button>
+        }
+    </div>
+}
+else if (_tab == Tab.Menus)
+{
+    @if (_menus is { Count: 0 })
+    {
+        <p>There are no menus yet. <a href="menus/new">Make a menu</a></p>
+    }
+    <div class="choices">
+        @foreach (var menu in _menus ?? [])
+        {
+            <button @key="menu.Id" type="button" class="opt" @onclick="() => OnPick.InvokeAsync(new() { MenuId = menu.Id })">
+                <RecipeThumb Mark="Menu" />
+                <span><b>@menu.Title</b><span class="sm">@Words.Dishes(menu)</span></span>
+            </button>
+        }
+    </div>
+}
+else
+{
+    <form class="stack" @onsubmit="AddWords">
+        <label>@WordsLabel<input type="text" required placeholder="@WordsExample" @bind="_words" /></label>
+        <div><button type="submit" class="btn pri">Add</button></div>
+    </form>
+}
+
+@code {
+    enum Tab { Recipes, Menus, Words }
+
+    /// <summary>Whether a menu can be chosen too.</summary>
+    [Parameter] public bool Menus { get; set; }
+    [Parameter] public string WordsLabel { get; set; } = "What are you having?";
+    [Parameter] public string WordsExample { get; set; } = "Leftovers, eating out";
+
+    /// <summary>What was chosen, without a day or meal.</summary>
+    [Parameter] public EventCallback<PlannedMeal> OnPick { get; set; }
+
+    Tab _tab;
+    List<RecipeSummary>? _recipes;
+    List<MenuSummary>? _menus;
+    string _search = "", _words = "";
+    string? _error;
+
+    protected override Task OnInitializedAsync() => Search("");
+
+    async Task Search(string search)
+    {
+        _search = search;
+        try
+        {
+            var found = await Api.List(search);
+            // An answer to an earlier search can arrive after a later one.
+            if (search != _search) return;
+            _recipes = found;
+            _error = null;
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+    }
+
+    async Task ShowMenus()
+    {
+        _tab = Tab.Menus;
+        try
+        {
+            _menus = await Api.ListMenus();
+            _error = null;
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+    }
+
+    Task AddWords() => string.IsNullOrWhiteSpace(_words) ? Task.CompletedTask : OnPick.InvokeAsync(new() { Text = _words.Trim() });
+
+    string Pressed(Tab tab) => tab == _tab ? "true" : "false";
+}

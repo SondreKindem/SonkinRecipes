@@ -1,0 +1,23 @@
+@inject IJSRuntime JS
+
+@* Asks before someone leaves a page with changes that are not saved. *@
+<NavigationLock ConfirmExternalNavigation="@Exist()" OnBeforeInternalNavigation="Ask" />
+
+@code {
+    [Parameter, EditorRequired] public required Func<bool> Exist { get; set; }
+    [Parameter] public string Question { get; set; } = "Leave without saving your changes?";
+
+    async Task Ask(LocationChangingContext context)
+    {
+        if (!Exist()) return;
+        try
+        {
+            if (!await JS.InvokeAsync<bool>("confirm", Question)) context.PreventNavigation();
+        }
+        catch (JSException)
+        {
+            // Without an answer, staying is the choice that loses nothing.
+            context.PreventNavigation();
+        }
+    }
+}
