@@ -15,6 +15,7 @@ const sh = command => adb('shell', command);
 
 let count = 0;
 function shoot(name) {
+  sh('sleep 1'); // The screen is a little behind the page.
   writeFileSync(`${shots}/${String(++count).padStart(2, '0')}-${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 28, timeout: 30000 }));
 }
 
