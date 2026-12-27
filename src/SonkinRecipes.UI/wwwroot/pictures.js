@@ -42,6 +42,61 @@ export function startCrop(area) {
   for (const end of ['pointerup', 'pointercancel']) area.addEventListener(end, () => from = null);
 }
 
+// Shows a picture with a frame around all of it. The corners and sides can be dragged inwards, and the frame moved.
+export function startCut(area, bytes) {
+  const image = area.querySelector('img'), frame = area.querySelector('span');
+  const address = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }));
+  // The picture stays in memory for cutting, so the address is only needed once.
+  image.onload = () => URL.revokeObjectURL(address);
+  image.src = address;
+  let box = { left: 0, top: 0, right: 1, bottom: 1 }, drag = null;
+  const show = next => {
+    box = next;
+    area.chosen = { x: box.left, y: box.top, width: box.right - box.left, height: box.bottom - box.top };
+    Object.assign(frame.style, { left: `${box.left * 100}%`, top: `${box.top * 100}%`, width: `${area.chosen.width * 100}%`, height: `${area.chosen.height * 100}%` });
+  };
+  show(box);
+  const limit = (value, low, high) => Math.min(high, Math.max(low, value));
+  area.onpointerdown = event => {
+    const size = image.getBoundingClientRect();
+    const x = event.clientX - size.left, y = event.clientY - size.top;
+    // A fingertip is wide, but in a small frame both sides still have to be reachable.
+    const near = (at, low, high) => {
+      const reach = Math.min(32, (high - low) / 3);
+      return at < low + reach ? 'low' : at > high - reach ? 'high' : null;
+    };
+    const across = near(x, box.left * size.width, box.right * size.width), down = near(y, box.top * size.height, box.bottom * size.height);
+    event.preventDefault();
+    drag = { x, y, size, box, sides: { left: across === 'low', right: across === 'high', top: down === 'low', bottom: down === 'high' } };
+    area.setPointerCapture(event.pointerId);
+  };
+  area.onpointermove = event => {
+    if (!drag) return;
+    const { size, sides, box: from } = drag, least = { x: 40 / size.width, y: 40 / size.height };
+    const dx = (event.clientX - size.left - drag.x) / size.width, dy = (event.clientY - size.top - drag.y) / size.height;
+    if (Object.values(sides).some(Boolean)) {
+      show({
+        left: sides.left ? limit(from.left + dx, 0, from.right - least.x) : from.left,
+        right: sides.right ? limit(from.right + dx, from.left + least.x, 1) : from.right,
+        top: sides.top ? limit(from.top + dy, 0, from.bottom - least.y) : from.top,
+        bottom: sides.bottom ? limit(from.bottom + dy, from.top + least.y, 1) : from.bottom,
+      });
+    } else {
+      const mx = limit(dx, -from.left, 1 - from.right), my = limit(dy, -from.top, 1 - from.bottom);
+      show({ left: from.left + mx, right: from.right + mx, top: from.top + my, bottom: from.bottom + my });
+    }
+  };
+  area.onpointerup = area.onpointercancel = () => drag = null;
+}
+
+// The part inside the frame, or null when the picture can be used as it is.
+export async function cut(area, longestSide) {
+  const image = area.querySelector('img'), part = area.chosen;
+  await image.decode();
+  const whole = part.width > .995 && part.height > .995;
+  return whole && Math.max(image.naturalWidth, image.naturalHeight) <= longestSide ? null : crop(area, longestSide);
+}
+
 // The chosen part as a JPEG, or null when it is too small to be meant.
 export async function crop(area, longestSide) {
   const image = area.querySelector('img'), part = area.chosen;

@@ -164,6 +164,9 @@ const steps = {
     const picture = `content://media/external/images/media/${id}`;
     // An app that shares a picture lets this one read it. This command only does that for the address in -d.
     sh(`am start -W -n ${activity} -a android.intent.action.SEND -d ${picture} -t image/png --grant-read-uri-permission --eu android.intent.extra.STREAM ${picture}`);
+    await until('the picture to cut', () => inApp(`document.querySelector('.cut img')?.naturalWidth > 100`), 120);
+    shoot('cut');
+    await press(inApp, 'Read this');
     await sees(inApp, 'Check the recipe', 120);
     const log = adb('logcat', '-d', '-s', 'SonkinRecipes');
     if (!/Read \d+ lines in 1 pictures on this phone/.test(log)) throw new Error(`The phone did not read it:\n${log}`);

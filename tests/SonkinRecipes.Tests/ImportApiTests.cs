@@ -13,6 +13,7 @@ public sealed class ImportApiTests : IDisposable
 {
     readonly TestServer _server = new();
     readonly FakeWeb _web = new();
+    readonly FakeModel _model = new();
 
     public void Dispose() => _server.Dispose();
 
@@ -32,12 +33,27 @@ public sealed class ImportApiTests : IDisposable
         }
     }
 
+    sealed class FakeModel : IModelRunner
+    {
+        public bool CanRun { get; set; } = true;
+        public Func<string> Answer { get; set; } = () => "";
+        public Task<string> Copy(string model, string vision, byte[] jpeg, CancellationToken cancel) => Task.FromResult(Answer());
+    }
+
+    /// <summary>Makes the server believe that the small model has been downloaded.</summary>
+    void PlaceModel()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_server.DataPath, "models")).FullName;
+        foreach (var file in new[] { BuiltInModel.All[0].Text, BuiltInModel.All[0].Vision }) File.WriteAllText(Path.Combine(folder, file.Name), "");
+    }
+
     async Task<HttpClient> Admin()
     {
         var server = _server.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
         {
             s.AddSingleton(new PageFetcher(_web));
             s.AddSingleton(new AiReader(_web));
+            s.AddSingleton<IModelRunner>(_model);
         }));
         var browser = server.CreateClient(new() { AllowAutoRedirect = false });
         (await browser.PostAsJsonAsync("/api/setup", new SetupRequest(TestServer.Code, "Sam", TestServer.Password))).EnsureSuccessStatusCode();
@@ -311,10 +327,108 @@ public sealed class ImportApiTests : IDisposable
     }
 
     [Fact]
+    public async Task The_built_in_model_copies_text_that_is_sorted_and_checked()
+    {
+        PlaceModel();
+        var browser = await Admin();
+        (await browser.PutAsJsonAsync("/api/settings/reading", new ReadingSettings { Mode = ReadingModes.BuiltInAi })).EnsureSuccessStatusCode();
+        _model.Answer = () => """
+            Tid: 25 minutter Porsjoner: 3
+
+            # Havrepannekaker
+
+            ## RØRE:
+
+            - 3 egg
+            - 3 ½ dl havregryn
+            - 1-2 ts sukker
+            - ½ ts salt
+
+            ## TILBEHØR:
+
+            - 1 boks kesam
+            - friske bær
+
+            1. Kjør egg, havregryn, sukker og salt glatt i en blender.
+
+            2. Stek tynne pannekaker.
+            """;
+        var draft = await Finish(browser, await browser.PostAsync("/api/imports/pictures", Upload(Page())));
+        Assert.Equal(("Havrepannekaker", 3m, 25m), (draft.Recipe.Title, draft.Recipe.Servings, draft.Recipe.TotalMinutes));
+        Assert.Equal(["Røre", "Tilbehør"], draft.Recipe.Ingredients!.Select(g => g.Name));
+        Assert.Equal(2, draft.Recipe.Steps![0].Items.Count);
+        Assert.Contains("more than one way", draft.Checks.Single(c => c is { Group: 0, Item: 1 }).Message);
+        Assert.NotNull(draft.Checks.Single(c => c is { Group: 0, Item: 1 }).Area);
+        Assert.Null(draft.Notice);
+        Assert.Empty(_web.Seen);
+
+        _model.Answer = () => throw new ImportException("It stopped.");
+        draft = await Finish(browser, await browser.PostAsync("/api/imports/pictures", Upload(Page())));
+        Assert.Equal("Havrepannekaker", draft.Recipe.Title);
+        Assert.Contains("light text recognition was used", draft.Notice);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await browser.DeleteAsync("/api/settings/reading/models/small")).StatusCode);
+        draft = await Finish(browser, await browser.PostAsync("/api/imports/pictures", Upload(Page())));
+        Assert.Contains("not been downloaded yet", draft.Notice);
+    }
+
+    [Fact]
+    public async Task The_built_in_model_needs_its_program()
+    {
+        _model.CanRun = false;
+        var browser = await Admin();
+        Assert.Equal(HttpStatusCode.BadRequest, (await browser.PutAsJsonAsync("/api/settings/reading", new ReadingSettings { Mode = ReadingModes.BuiltInAi })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await browser.PutAsJsonAsync("/api/settings/reading", new ReadingSettings { Mode = ReadingModes.BuiltInAi, BuiltInModel = "../x" })).StatusCode);
+        var list = await browser.GetFromJsonAsync<BuiltInModelList>("/api/settings/reading/models", RecipeJson.Options);
+        Assert.False(list!.CanRun);
+        Assert.All(list.Models, m => Assert.Equal(ModelStates.Absent, m.State));
+    }
+
+    [Fact]
+    public async Task A_model_download_goes_on_where_it_stopped_and_is_checked()
+    {
+        byte[] text = [.. Enumerable.Range(0, 200_000).Select(i => (byte)(i * 7))], vision = [1, 2, 3];
+        ModelFile File(string name, byte[] data) => new($"https://models.example/{name}", Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(data)), data.Length);
+        var model = new BuiltInModel("test", "Test", 1, File("text.gguf", text), File("vision.gguf", vision));
+        using var models = new BuiltInModels(_server.Services.GetRequiredService<SonkinRecipes.Server.Data.DataFolder>(), _web,
+            _server.Services.GetRequiredService<ReadingSettingsStore>(), Microsoft.Extensions.Logging.Abstractions.NullLogger<BuiltInModels>.Instance);
+
+        async Task<BuiltInModelInfo> Download()
+        {
+            models.Get(model);
+            for (var i = 0; models.Describe(model).State == ModelStates.Downloading && i < 200; i++) await Task.Delay(50);
+            return models.Describe(model);
+        }
+
+        // Nothing but the exact file is accepted.
+        _web.Answer = _ => new(HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[text.Length]) };
+        var info = await Download();
+        Assert.Equal(ModelStates.Absent, info.State);
+        Assert.Contains("damaged", info.Error);
+
+        Directory.CreateDirectory(Path.Combine(_server.DataPath, "models"));
+        await System.IO.File.WriteAllBytesAsync(models.PathOf(model.Text) + ".part", text[..50_000]);
+        _web.Answer = request =>
+        {
+            var data = request.RequestUri!.AbsolutePath.Contains("text") ? text : vision;
+            return request.Headers.Range?.Ranges.Single().From is { } from
+                ? new(HttpStatusCode.PartialContent) { Content = new ByteArrayContent(data[(int)from..]) }
+                : new(HttpStatusCode.OK) { Content = new ByteArrayContent(data) };
+        };
+        info = await Download();
+        Assert.Equal((ModelStates.Ready, null), (info.State, info.Error));
+        Assert.Contains(_web.Seen, s => s.Request.Headers.Range?.ToString() == "bytes=50000-");
+        Assert.Equal(text, await System.IO.File.ReadAllBytesAsync(models.PathOf(model.Text)));
+
+        await models.Remove(model);
+        Assert.Equal(ModelStates.Absent, models.Describe(model).State);
+    }
+
+    [Fact]
     public async Task Imports_need_a_signed_in_person()
     {
         var stranger = _server.Browser();
-        foreach (var address in new[] { "/api/imports", "/api/imports/reading", "/api/settings/reading" })
+        foreach (var address in new[] { "/api/imports", "/api/imports/reading", "/api/settings/reading", "/api/settings/reading/models" })
             Assert.Equal(HttpStatusCode.Unauthorized, (await stranger.GetAsync(address)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await stranger.PostAsJsonAsync("/api/imports/link", new LinkImport("https://food.example"))).StatusCode);
     }

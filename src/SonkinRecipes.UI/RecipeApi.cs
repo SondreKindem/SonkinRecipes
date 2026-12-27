@@ -97,6 +97,9 @@ public sealed class RecipeApi(HttpClient http)
     public Task<ReadingSettings> SaveReadingSettings(ReadingSettings settings) => Read<ReadingSettings>(HttpMethod.Put, "api/settings/reading", Json(settings));
     public Task<AiTestResult> TestReadingSettings(ReadingSettings settings) => Read<AiTestResult>(HttpMethod.Post, "api/settings/reading/test", Json(settings));
 
+    public Task<BuiltInModelList> GetBuiltInModels() => Read<BuiltInModelList>(HttpMethod.Get, "api/settings/reading/models");
+    public Task RemoveBuiltInModel(string id) => Send(HttpMethod.Delete, $"api/settings/reading/models/{Uri.EscapeDataString(id)}");
+
     static string ImportPath(string id) => $"api/imports/{Uri.EscapeDataString(id)}";
 
     static string RecipePath(string id) => $"api/recipes/{Uri.EscapeDataString(id)}";

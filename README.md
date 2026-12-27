@@ -19,7 +19,7 @@ The log shows a **setup code**. Open <http://localhost:8080>, enter the code and
 
 ## Import recipes
 
-**Add recipe** takes a link, pictures of one recipe, or pasted text. What was read opens as a draft, so you can check it before saving. Lines from a picture are shown beside that part of the picture, and amounts that were hard to read are marked. The original is kept with the recipe.
+**Add recipe** takes a link, pictures of one recipe, or pasted text. What was read opens as a draft, so you can check it before saving. Pictures can be cropped first, which keeps the rest of the page out. Lines from a picture are shown beside that part of the picture, and amounts that were hard to read are marked. The original is kept with the recipe.
 
 The server opens links itself and only connects to addresses on the public internet. Some websites block this. A screenshot or the copied text works for those.
 
@@ -28,11 +28,14 @@ An admin chooses in **Settings** how pictures are read:
 | Choice | Where pictures go | What it needs |
 | --- | --- | --- |
 | Text recognition (default) | They stay on the server | About 500 MB of memory for a few seconds per picture. Reads printed text. |
-| AI model on your own machine | To the address you enter | [Ollama](https://ollama.com), llama.cpp or similar, with a model that can see pictures |
+| AI model inside this server | They stay on the server | 650 MB of disk, and about 2 GB of free memory while it reads. One picture takes about a minute on four ordinary processor cores. |
+| AI service of your own | To the address you enter | [Ollama](https://ollama.com), llama.cpp or similar, with a model that can see pictures |
 | AI service online | To the service you choose | An address and a key for an OpenAI-style API |
 | Off | They stay on the server | Nothing. You type the recipe with the picture beside you. |
 
 The text recognition can also run on the device in your hand. In browsers it is off until you tick **Let browsers do the text recognition**. Each browser then downloads about 10 MB the first time, and hands the picture to the server if it cannot read it itself. The finished text and the picture are still kept on your server.
+
+The AI model inside this server reads photos of books much better than the text recognition. The server downloads it from [Hugging Face](https://huggingface.co) once you choose it, runs it with [llama.cpp](https://github.com/ggml-org/llama.cpp), and stops it when it has been idle for five minutes. It is [LightOnOCR-3](https://huggingface.co/lightonai/LightOnOCR-3-0.8B), which comes in two sizes. The large one downloads 3.1 GB, needs about 7 GB of memory, and is only a little more exact. The model only copies the text, and the server sorts it into ingredients and steps, so it does not help with web pages.
 
 For Ollama, the address looks like `http://192.168.1.20:11434/v1`. Give the model a context of at least 8192 tokens, for example with `OLLAMA_CONTEXT_LENGTH=8192`, since pictures take up a lot of it. Without a graphics card, one picture can take many minutes. If the AI model fails, the text recognition is used instead.
 
@@ -73,11 +76,12 @@ Put a reverse proxy such as Caddy, Traefik or nginx in front of port 8080. It ha
 | --- | --- |
 | `DataPath` | Folder for all data. `/data` in the container. |
 | `SetupCode` | Sets the setup code yourself, instead of reading it from the log. |
+| `LlamaServerPath` | Where the `llama-server` program is, for the AI model inside this server. The image has it. Without the image, a `llama-server` on the `PATH` is found too. |
 | `ForcePasswordSignIn` | `true` allows password sign-in whatever the settings page says. |
 
 ## Back up
 
-Everything is in the `/data` folder: the database, the pictures, and the keys that protect sign-ins, the client secret and the AI key. Stop the container before copying it, and keep the copy private. Keep the folder on a local disk, because the database does not work reliably on a network share.
+Everything is in the `/data` folder: the database, the pictures, and the keys that protect sign-ins, the client secret and the AI key. The `models` folder in it can be left out, because AI models are downloaded again. Stop the container before copying it, and keep the copy private. Keep the folder on a local disk, because the database does not work reliably on a network share.
 
 If you use a folder of your own instead of the Docker volume, the container's user (id 1654) must be able to write to it.
 

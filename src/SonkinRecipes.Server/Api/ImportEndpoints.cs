@@ -24,6 +24,9 @@ public static class ImportEndpoints
         services.AddSingleton(_ => new PageFetcher(PageFetcher.PublicOnly()));
         services.AddSingleton(_ => new AiReader(new SocketsHttpHandler { AllowAutoRedirect = false }));
         services.AddSingleton<IPictureReader>(_ => new PictureReader(Models));
+        services.AddSingleton<IModelRunner, LlamaServer>();
+        services.AddSingleton(all => ActivatorUtilities.CreateInstance<BuiltInModels>(all, new SocketsHttpHandler()));
+        services.AddHostedService(all => all.GetRequiredService<BuiltInModels>());
         services.AddSingleton<ImportReader>();
         services.AddSingleton<ImportRunner>();
         services.AddHostedService(all => all.GetRequiredService<ImportRunner>());
@@ -133,34 +136,70 @@ public static class ImportEndpoints
 
         settings.MapGet("/", (ReadingSettingsStore store) => WithoutKey(store.Current));
 
-        settings.MapPut("/", async (ReadingSettings wanted, ReadingSettingsStore store, CancellationToken cancel) =>
+        settings.MapPut("/", async (ReadingSettings wanted, ReadingSettingsStore store, BuiltInModels models, IModelRunner runner, CancellationToken cancel) =>
         {
             var next = Merge(wanted, store.Current);
             if (Check(next) is { } problem) return problem;
+            if (next.Mode == ReadingModes.BuiltInAi)
+            {
+                if (!runner.CanRun) return Problem(NoProgram);
+                models.Get(BuiltInModel.Find(next.BuiltInModel)!);
+            }
             await store.Save(next, cancel);
             return Results.Ok(WithoutKey(next));
         });
 
         // Tries settings before they are saved.
-        settings.MapPost("/test", async (ReadingSettings wanted, ReadingSettingsStore store, AiReader ai, CancellationToken cancel) =>
+        settings.MapPost("/test", async (ReadingSettings wanted, ReadingSettingsStore store, AiReader ai, ImportReader reader, CancellationToken cancel) =>
         {
             var next = Merge(wanted, store.Current);
+            if (Check(next) is null && next.Mode == ReadingModes.BuiltInAi) return Results.Ok(await reader.TestBuiltIn(next, cancel));
             return Check(next) ?? Results.Ok(ReadingModes.UsesAi(next.Mode)
                 ? await ai.Test(next, cancel) : new AiTestResult(true, "There is nothing to test without an AI model."));
         });
+
+        settings.MapGet("/models", (BuiltInModels models, IModelRunner runner) => new BuiltInModelList(runner.CanRun,
+            Math.Round(Memory() / Math.Pow(1024, 3), 1), BuiltInModel.All.Select(models.Describe).ToList()));
+
+        // Stops a download, or frees the disk.
+        settings.MapDelete("/models/{id}", async (string id, BuiltInModels models) =>
+        {
+            if (BuiltInModel.Find(id) is not { } model) return Results.NotFound();
+            await models.Remove(model);
+            return Results.NoContent();
+        });
     }
+
+    /// <summary>All the memory that a container may use, or else the whole computer has. .NET itself only tells how much it would use.</summary>
+    static double Memory()
+    {
+        try
+        {
+            const string limit = "/sys/fs/cgroup/memory.max", computer = "/proc/meminfo";
+            if (File.Exists(limit) && long.TryParse(File.ReadAllText(limit), out var most)) return most;
+            // The first line is "MemTotal: 16087000 kB".
+            if (File.Exists(computer) && File.ReadLines(computer).First().Split(' ', StringSplitOptions.RemoveEmptyEntries) is [_, var size, ..]) return double.Parse(size) * 1024;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or FormatException)
+        {
+        }
+        return GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
+    }
+
+    const string NoProgram = "This server does not have llama.cpp, which runs the model. The Docker image has it. Otherwise, install it and start this server again.";
 
     /// <summary>The page never receives the key, so an empty one means "keep it", but only for the same address.</summary>
     static ReadingSettings Merge(ReadingSettings wanted, ReadingSettings current)
     {
-        var next = new ReadingSettings { Mode = wanted.Mode, InBrowser = wanted.InBrowser, AiAddress = Clean(wanted.AiAddress)?.TrimEnd('/'), AiModel = Clean(wanted.AiModel) };
+        var next = new ReadingSettings { Mode = wanted.Mode, InBrowser = wanted.InBrowser, BuiltInModel = wanted.BuiltInModel, AiAddress = Clean(wanted.AiAddress)?.TrimEnd('/'), AiModel = Clean(wanted.AiModel) };
         next.AiKey = Clean(wanted.AiKey) ?? (next.AiAddress == current.AiAddress ? current.AiKey : null);
         return next;
     }
 
     static IResult? Check(ReadingSettings s)
     {
-        if (s.Mode is not (ReadingModes.Off or ReadingModes.Text or ReadingModes.LocalAi or ReadingModes.HostedAi)) return Problem("Choose how pictures are read.");
+        if (s.Mode is not (ReadingModes.Off or ReadingModes.Text or ReadingModes.BuiltInAi or ReadingModes.LocalAi or ReadingModes.HostedAi)) return Problem("Choose how pictures are read.");
+        if (BuiltInModel.Find(s.BuiltInModel) is null) return Problem("Choose one of the models.");
         if (s.AiAddress is not null && !RecipeRules.IsWebAddress(s.AiAddress)) return Problem("The address of the AI service must start with http:// or https://.");
         if (ReadingModes.UsesAi(s.Mode) && (s.AiAddress is null || s.AiModel is null)) return Problem("The AI service needs an address and the name of a model.");
         return null;

@@ -73,12 +73,16 @@ public static class ReadingModes
     /// <summary>Light text recognition inside the server itself.</summary>
     public const string Text = "text";
 
+    /// <summary>A small AI model that this server downloads and runs itself.</summary>
+    public const string BuiltInAi = "built-in-ai";
+
     /// <summary>An AI model that the admin runs, so pictures stay on their own machines.</summary>
     public const string LocalAi = "local-ai";
 
     /// <summary>An AI model from an outside service, which receives the pictures.</summary>
     public const string HostedAi = "hosted-ai";
 
+    /// <summary>Whether an AI service at some address does the reading.</summary>
     public static bool UsesAi(string mode) => mode is LocalAi or HostedAi;
 }
 
@@ -93,11 +97,29 @@ public sealed record ReadingSettings
     /// <summary>Lets browsers do the light text recognition themselves. Apps do so without being asked.</summary>
     public bool InBrowser { get; set; }
 
+    /// <summary>Which of the models that the server can run itself.</summary>
+    public string BuiltInModel { get; set; } = "small";
+
     /// <summary>Base address of an OpenAI-compatible API, such as http://ollama:11434/v1.</summary>
     public string? AiAddress { get; set; }
     public string? AiModel { get; set; }
     public string? AiKey { get; set; }
     public bool HasAiKey { get; set; }
 }
+
+public static class ModelStates
+{
+    public const string Absent = "absent";
+    public const string Downloading = "downloading";
+    public const string Ready = "ready";
+}
+
+/// <param name="Size">In bytes, like the part that has been downloaded.</param>
+/// <param name="Error">Why the last download failed.</param>
+public sealed record BuiltInModelInfo(string Id, string Name, long Size, double MemoryGb, string State, long Downloaded, string? Error);
+
+/// <param name="CanRun">False when the server is not run from the Docker image and llama.cpp is not installed.</param>
+/// <param name="MemoryGb">All the memory that the server may use.</param>
+public sealed record BuiltInModelList(bool CanRun, double MemoryGb, List<BuiltInModelInfo> Models);
 
 public sealed record AiTestResult(bool Works, string Message);

@@ -11,8 +11,8 @@ namespace SonkinRecipes.App;
 /// <summary>What the phone does for the shared screens.</summary>
 public sealed class DeviceApp(ServerConnection connection, ILogger<DeviceApp> logger) : IDeviceApp
 {
-    /// <summary>The same limit as for pictures chosen in a browser.</summary>
-    public const int LongestSide = 2600;
+    /// <summary>The same limit as for pictures chosen in a browser. They become smaller once the recipe is cut out.</summary>
+    public const int LongestSide = 4000;
 
     SharedRecipe? _shared;
 
