@@ -1,0 +1,14 @@
+@inject ServerConnection Server
+@inject DeviceApp Device
+
+@if (Server.Server is null)
+{
+    <ConnectScreen />
+}
+else
+{
+    <CascadingValue Value="(IDeviceApp)Device" IsFixed="true">
+        <Routes />
+        <ShareListener />
+    </CascadingValue>
+}

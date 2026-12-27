@@ -4,6 +4,6 @@ using SonkinRecipes.UI;
 using SonkinRecipes.Web;
 
 var builder = WebAssemblyHostBuilder.CreateDefault(args);
-builder.Services.AddRecipeUI(new Uri(builder.HostEnvironment.BaseAddress));
+builder.Services.AddRecipeUI(_ => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 builder.Services.AddScoped<IPictureReader, BrowserPictureReader>();
 await builder.Build().RunAsync();

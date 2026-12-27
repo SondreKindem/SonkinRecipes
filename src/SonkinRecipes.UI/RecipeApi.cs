@@ -16,10 +16,17 @@ public sealed class RecipeApi(HttpClient http)
     /// <summary>Raised when the server no longer knows who is signed in.</summary>
     public event Action? SignedOut;
 
+    public string Server => http.BaseAddress!.ToString().TrimEnd('/');
+
     public Task<Session> GetSession() => Read<Session>(HttpMethod.Get, "api/session");
     public Task Setup(SetupRequest request) => Send(HttpMethod.Post, "api/setup", Json(request));
     public Task Login(LoginRequest request) => Send(HttpMethod.Post, "api/auth/login", Json(request));
     public Task Logout() => Send(HttpMethod.Post, "api/auth/logout");
+
+    public async Task<string> GetPhoneCode(PhoneRequest request) => (await Read<PhoneCode>(HttpMethod.Post, "api/auth/phone/code", Json(request))).Code;
+    public async Task<string> GetPhoneToken(PhoneSignIn request) => (await Read<PhoneToken>(HttpMethod.Post, "api/auth/phone/token", Json(request))).Token;
+    public Task<List<ConnectedPhone>> ListPhones() => Read<List<ConnectedPhone>>(HttpMethod.Get, "api/phones");
+    public Task RemovePhone(string id) => Send(HttpMethod.Delete, $"api/phones/{Uri.EscapeDataString(id)}");
 
     public Task<List<RecipeSummary>> List(string? search = null) =>
         Read<List<RecipeSummary>>(HttpMethod.Get, $"api/recipes?q={Uri.EscapeDataString(search ?? "")}");
@@ -47,8 +54,8 @@ public sealed class RecipeApi(HttpClient http)
     public Task<Recipe> DeleteImage(string recipeId, string imageId) =>
         Read<Recipe>(HttpMethod.Delete, $"{RecipePath(recipeId)}/images/{Uri.EscapeDataString(imageId)}");
 
-    public string ImageUrl(string recipeId, string imageId) =>
-        new Uri(http.BaseAddress!, $"{RecipePath(recipeId)}/images/{Uri.EscapeDataString(imageId)}").ToString();
+    /// <summary>Pictures have addresses inside the page's own site. In the Android app that is not the server, and the app fetches them.</summary>
+    public string ImageUrl(string recipeId, string imageId) => $"{RecipePath(recipeId)}/images/{Uri.EscapeDataString(imageId)}";
 
     public Task<SignInSettings> GetSignInSettings() => Read<SignInSettings>(HttpMethod.Get, "api/settings/sign-in");
     public Task<SignInSettings> SaveSignInSettings(SignInSettings settings) =>
@@ -84,8 +91,7 @@ public sealed class RecipeApi(HttpClient http)
     public Task<Recipe> SaveImport(string id, Recipe recipe) => Read<Recipe>(HttpMethod.Post, $"{ImportPath(id)}/save", Json(recipe));
     public Task DeleteImport(string id) => Send(HttpMethod.Delete, ImportPath(id));
 
-    public string ImportImageUrl(string importId, string imageId) =>
-        new Uri(http.BaseAddress!, $"{ImportPath(importId)}/images/{Uri.EscapeDataString(imageId)}").ToString();
+    public string ImportImageUrl(string importId, string imageId) => $"{ImportPath(importId)}/images/{Uri.EscapeDataString(imageId)}";
 
     public Task<ReadingSettings> GetReadingSettings() => Read<ReadingSettings>(HttpMethod.Get, "api/settings/reading");
     public Task<ReadingSettings> SaveReadingSettings(ReadingSettings settings) => Read<ReadingSettings>(HttpMethod.Put, "api/settings/reading", Json(settings));

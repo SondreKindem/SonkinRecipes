@@ -7,6 +7,7 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<RecipeRow> Recipes => Set<RecipeRow>();
     public DbSet<ImportRow> Imports => Set<ImportRow>();
     public DbSet<UserRow> Users => Set<UserRow>();
+    public DbSet<PhoneRow> Phones => Set<PhoneRow>();
     public DbSet<SettingRow> Settings => Set<SettingRow>();
 
     protected override void OnModelCreating(ModelBuilder model)
@@ -21,6 +22,11 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         {
             e.HasIndex(u => u.UserName).IsUnique();
             e.HasIndex(u => new { u.Issuer, u.Subject }).IsUnique();
+        });
+        model.Entity<PhoneRow>(e =>
+        {
+            e.HasIndex(p => p.TokenHash).IsUnique();
+            e.HasOne<UserRow>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         model.Entity<SettingRow>().HasKey(s => s.Key);
     }
@@ -64,6 +70,20 @@ public sealed class UserRow
     public bool IsAdmin { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime LastSignInAt { get; set; }
+}
+
+/// <summary>A phone where someone is signed in to the app. The token itself is only on the phone.</summary>
+public sealed class PhoneRow
+{
+    public required string Id { get; set; }
+    public required string UserId { get; set; }
+    public required string Name { get; set; }
+    public required string TokenHash { get; set; }
+
+    /// <summary>Whether the person came in through the login provider when the phone was connected.</summary>
+    public bool FromProvider { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime LastUsedAt { get; set; }
 }
 
 public sealed class SettingRow

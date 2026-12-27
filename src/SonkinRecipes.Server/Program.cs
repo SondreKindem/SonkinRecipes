@@ -65,6 +65,7 @@ app.UseAntiforgery();
 app.MapStaticAssets();
 app.MapGet("/healthz", () => "ok");
 app.MapSession();
+app.MapPhones();
 app.MapSettings();
 app.MapRecipes();
 app.MapImports();

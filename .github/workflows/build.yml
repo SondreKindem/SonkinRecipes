@@ -19,6 +19,18 @@ jobs:
           global-json-file: global.json
       - run: dotnet test
 
+  # Only checks that the Android app builds. The file is not kept, since it is not signed with a lasting key.
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - run: dotnet workload install maui-android
+      - run: dotnet build src/SonkinRecipes.App -t:InstallAndroidDependencies -p:AcceptAndroidSDKLicenses=true "-p:AndroidSdkDirectory=$ANDROID_HOME" "-p:JavaSdkDirectory=$JAVA_HOME_21_X64"
+      - run: dotnet publish src/SonkinRecipes.App -c Release "-p:AndroidSdkDirectory=$ANDROID_HOME" "-p:JavaSdkDirectory=$JAVA_HOME_21_X64"
+
   # Builds the image for ordinary PCs and for ARM boards such as the Raspberry Pi.
   # Only a version tag, such as v0.1.0, publishes it.
   image:

@@ -1,0 +1,27 @@
+@using Microsoft.AspNetCore.Components
+@implements IDisposable
+@inject DeviceApp Device
+@inject SessionState Session
+@inject NavigationManager Navigation
+
+@* Opens the import screen when another app shares something. Until someone is signed in, it waits. *@
+@code {
+    protected override void OnInitialized()
+    {
+        Device.Shared += Check;
+        Session.Changed += Check;
+    }
+
+    void Check() => _ = InvokeAsync(() =>
+    {
+        // An import screen that is already open takes it by itself.
+        if (Device.HasShared && Session.Current?.User is not null && Navigation.ToBaseRelativePath(Navigation.Uri).Split('?')[0] != "import")
+            Navigation.NavigateTo("import");
+    });
+
+    public void Dispose()
+    {
+        Device.Shared -= Check;
+        Session.Changed -= Check;
+    }
+}
