@@ -88,14 +88,27 @@ public sealed class PageFetcher(HttpMessageHandler handler) : IDisposable
         var document = EncodingFrom(type?.CharSet) is { } encoding
             ? parser.ParseDocument(encoding.GetString(data))
             : parser.ParseDocument(stream);
-        // Links on the page are relative to where it ended up after redirects.
+        SetHome(document, address);
+        return document;
+    }
+
+    /// <summary>A page that somebody copied in their own browser. Nothing on it is run.</summary>
+    public static IHtmlDocument Copied(string html, Uri address)
+    {
+        var document = new HtmlParser().ParseDocument(html);
+        SetHome(document, address);
+        return document;
+    }
+
+    /// <summary>Links on the page are relative to where it ended up after redirects.</summary>
+    static void SetHome(IHtmlDocument document, Uri address)
+    {
         if (document.QuerySelector("base[href]") is null)
         {
             var home = document.CreateElement("base");
             home.SetAttribute("href", address.AbsoluteUri);
             document.Head?.Prepend(home);
         }
-        return document;
     }
 
     /// <summary>A picture, or null when there is none to get. A missing picture never stops an import.</summary>

@@ -1,0 +1,50 @@
+@page "/import/from-browser"
+@inject RecipeApi Api
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+@* The bookmark opens this and hands over the page that it was clicked on. Until someone is signed in, it waits. *@
+<PageTitle>Import this page</PageTitle>
+<Door Color="@(_error is null ? "sage" : "rhubarb")" Drawing="other">
+    @if (_error is null)
+    {
+        <h1>Getting the page</h1>
+        <div class="work" role="status"><progress aria-label="Getting the page"></progress></div>
+    }
+    else
+    {
+        <h1>The page did not arrive</h1>
+        <div class="form" role="alert">
+            <p class="lead">@_error</p>
+            <div class="row"><a class="btn pri" href="import">Add a recipe</a></div>
+        </div>
+    }
+</Door>
+
+@code {
+    const int Patience = 10;
+
+    string? _error;
+
+    sealed record OpenPage(string Url, string Html);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SonkinRecipes.UI/copied.js");
+            if (await module.InvokeAsync<OpenPage?>("pageFromOpener", Patience) is { } page)
+                Navigation.NavigateTo($"import/{(await Api.ImportPage(new(page.Html, Url: page.Url))).Id}", replace: true);
+            else
+                _error = "This site does not let the bookmark hand over its page. Copy all of the page instead. Add its link here, and you get a place to paste it if the link cannot be read.";
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+        catch (JSException)
+        {
+            _error = "This browser could not hand over the page.";
+        }
+    }
+}

@@ -43,6 +43,7 @@ public sealed class ImportRunner(ImportStore store, ImportReader reader, ILogger
                 await reader.Read(draft, work.Token);
                 draft.State = ImportStates.Ready;
                 draft.Seen = null;
+                draft.Page = null;
             }
             catch (ImportException e)
             {
@@ -73,5 +74,5 @@ public sealed class ImportRunner(ImportStore store, ImportReader reader, ILogger
         }
     }
 
-    static void Fail(ImportDraft draft, string message) => (draft.State, draft.Error) = (ImportStates.Failed, message);
+    static void Fail(ImportDraft draft, string message) => (draft.State, draft.Error, draft.Page) = (ImportStates.Failed, message, null);
 }

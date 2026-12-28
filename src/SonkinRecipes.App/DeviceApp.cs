@@ -89,6 +89,13 @@ public sealed class DeviceApp(ServerConnection connection, ILogger<DeviceApp> lo
         ServerChanged?.Invoke();
     }
 
+    public Task<CopiedPage?> OpenPage(string url) => MainThread.InvokeOnMainThreadAsync(async () =>
+    {
+        var page = new WebsitePage(url);
+        await Application.Current!.Windows[0].Page!.Navigation.PushModalAsync(page);
+        return await page.Result;
+    });
+
     public async Task<byte[]?> TakePhoto()
     {
         try

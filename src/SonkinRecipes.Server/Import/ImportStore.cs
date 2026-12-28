@@ -29,9 +29,9 @@ public sealed class ImportStore(IDbContextFactory<AppDb> databases, ImageStore i
     }
 
     /// <summary>Stores what was handed in, before anything is read, so a restart loses nothing.</summary>
-    public async Task<ImportDraft> Add(string kind, RecipeSource source, IEnumerable<byte[]> pictures, CancellationToken cancel, List<SeenPicture>? seen = null)
+    public async Task<ImportDraft> Add(string kind, RecipeSource source, IEnumerable<byte[]> pictures, CancellationToken cancel, List<SeenPicture>? seen = null, string? page = null)
     {
-        var draft = new ImportDraft { Id = NewId(), Kind = kind, Seen = seen, CreatedAt = time.GetUtcNow() };
+        var draft = new ImportDraft { Id = NewId(), Kind = kind, Seen = seen, Page = page, CreatedAt = time.GetUtcNow() };
         source.Kind = kind;
         source.ImportedAt = draft.CreatedAt;
         draft.Recipe.Source = source;

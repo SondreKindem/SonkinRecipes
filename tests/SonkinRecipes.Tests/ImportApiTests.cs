@@ -133,6 +133,47 @@ public sealed class ImportApiTests : IDisposable
     }
 
     [Fact]
+    public async Task A_page_that_refuses_can_be_copied_by_a_person()
+    {
+        var browser = await Admin();
+        _web.Answer = _ => new(HttpStatusCode.Forbidden);
+        var draft = await Finish(browser, await browser.PostAsJsonAsync("/api/imports/link", new LinkImport("https://food.example/curry")));
+        async Task<ImportDraft> Paste(string? html, string? text) =>
+            await Finish(browser, await browser.PostAsJsonAsync($"/api/imports/{draft.Id}/page", new CopiedPage(html, text), RecipeJson.Options));
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsJsonAsync($"/api/imports/{draft.Id}/page", new CopiedPage(" ", null))).StatusCode);
+
+        var empty = await Paste("<p>Hello</p>", "Hello");
+        Assert.Equal((ImportStates.Failed, null), (empty.State, empty.Page));
+        Assert.Contains("no recipe in what you pasted", empty.Error);
+
+        var read = await Paste(WebRecipeTests.Blog, "The words");
+        Assert.Equal((ImportStates.Ready, null, "Chicken Curry"), (read.State, read.Page, read.Recipe.Title));
+        Assert.Equal((SourceKinds.Website, "https://food.example/curry"), (read.Recipe.Source!.Kind, read.Recipe.Source.Url));
+        Assert.Equal(3, read.Recipe.Ingredients!.Single().Items.Count);
+        // It is ready now, so there is nothing left to hand in.
+        Assert.Equal(HttpStatusCode.NotFound, (await browser.PostAsJsonAsync($"/api/imports/{draft.Id}/page", new CopiedPage("<p>x</p>", null))).StatusCode);
+
+        // Some clipboards only have the words.
+        draft = await Finish(browser, await browser.PostAsJsonAsync("/api/imports/link", new LinkImport("https://food.example/soup")));
+        var words = await Paste(null, "Soup\n\nIngredients\n1 l water\n2 carrots\n\nMethod\nBoil everything.");
+        Assert.Equal((ImportStates.Ready, "https://food.example/soup"), (words.State, words.Recipe.Source!.Url));
+        Assert.Equal(2, words.Recipe.Ingredients!.Single().Items.Count);
+    }
+
+    [Fact]
+    public async Task A_page_from_the_bookmark_is_read_without_opening_it()
+    {
+        var browser = await Admin();
+        var draft = await Finish(browser, await browser.PostAsJsonAsync("/api/imports/page", new CopiedPage(WebRecipeTests.Embedded, Url: "https://food.example/quiche"), RecipeJson.Options));
+        Assert.Equal((ImportStates.Ready, "Taco & ost-quiche", "https://food.example/quiche"), (draft.State, draft.Recipe.Title, draft.Recipe.Source!.Url));
+        Assert.DoesNotContain(_web.Seen, s => s.Request.RequestUri!.AbsolutePath == "/quiche");
+
+        foreach (var wrong in new CopiedPage[] { new(WebRecipeTests.Embedded), new(WebRecipeTests.Embedded, Url: "javascript:alert(1)"), new(" ", Url: "https://food.example/") })
+            Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsJsonAsync("/api/imports/page", wrong, RecipeJson.Options)).StatusCode);
+    }
+
+    [Fact]
     public async Task Addresses_inside_the_network_are_not_opened()
     {
         var browser = await _server.Admin();
