@@ -177,7 +177,7 @@ const steps = {
     await until('the picture to cut', () => inApp(`document.querySelector('.cut img')?.naturalWidth > 100`), 120);
     shoot('cut');
     // A photo takes a moment to cut, and the screen has to say so, or people press again.
-    await inApp(`void new MutationObserver(() => window.saidSo ||= document.querySelector('.import')?.innerText.includes('Getting ready')).observe(document.body, { childList: true, subtree: true })`);
+    await inApp(`void new MutationObserver(() => window.saidSo ||= document.querySelector('.import')?.innerText.includes('Getting ready')).observe(document.body, { childList: true, characterData: true, subtree: true })`);
     await press(inApp, 'Read this');
     await sees(inApp, 'Check the recipe', 120);
     if (!await inApp('window.saidSo')) throw new Error('Nothing showed that the button was pressed');
