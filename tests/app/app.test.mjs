@@ -176,8 +176,11 @@ const steps = {
     sh(`am start -W -n ${activity} -a android.intent.action.SEND -d ${picture} -t image/png --grant-read-uri-permission --eu android.intent.extra.STREAM ${picture}`);
     await until('the picture to cut', () => inApp(`document.querySelector('.cut img')?.naturalWidth > 100`), 120);
     shoot('cut');
+    // A photo takes a moment to cut, and the screen has to say so, or people press again.
+    await inApp(`void new MutationObserver(() => window.saidSo ||= document.querySelector('.import')?.innerText.includes('Getting ready')).observe(document.body, { childList: true, characterData: true, subtree: true })`);
     await press(inApp, 'Read this');
     await sees(inApp, 'Check the recipe', 120);
+    if (!await inApp('window.saidSo')) throw new Error('Nothing showed that the button was pressed');
     const log = adb('logcat', '-d', '-s', 'SonkinRecipes');
     if (!/Read \d+ lines in 1 pictures on this phone/.test(log)) throw new Error(`The phone did not read it:\n${log}`);
     shoot('shared-picture');

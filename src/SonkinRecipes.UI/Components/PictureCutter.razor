@@ -6,6 +6,7 @@
 <section class="stack">
     <h2>What should be read?</h2>
     <p>Drag the corners so only the recipe is inside.</p>
+    <p class="unseen" role="status">@Doing</p>
     @if (Pictures.Count > 1)
     {
         <div class="row">
@@ -22,8 +23,8 @@
         <div class="cut" hidden="@(at != _shown)" @key="Pictures[at]" @ref="_areas[at]"><img alt="Picture @(at + 1)" draggable="false" /><span><i></i><i></i><i></i><i></i></span></div>
     }
     <div class="row">
-        <button type="button" class="btn pri" disabled="@Busy" @onclick="Done">@(Pictures.Count == 1 ? "Read this" : $"Read all {Pictures.Count} pictures")</button>
-        <button type="button" class="btn" disabled="@Busy" @onclick="OnCancel">Cancel</button>
+        <button type="button" class="btn pri" disabled="@(Doing is not null)" @onclick="Done">@(Doing ?? (Pictures.Count == 1 ? "Read this" : $"Read all {Pictures.Count} pictures"))</button>
+        <button type="button" class="btn" disabled="@(Busy is not null || _working)" @onclick="OnCancel">Cancel</button>
     </div>
 </section>
 
@@ -31,7 +32,8 @@
     /// <summary>JPEG files.</summary>
     [Parameter, EditorRequired] public required IReadOnlyList<byte[]> Pictures { get; set; }
     [Parameter] public int LongestSide { get; set; } = 2600;
-    [Parameter] public bool Busy { get; set; }
+    /// <summary>What is being done with the pictures after they are cut, or null.</summary>
+    [Parameter] public string? Busy { get; set; }
     [Parameter] public EventCallback<List<byte[]>> OnDone { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
 
@@ -40,6 +42,12 @@
     IJSObjectReference? _module;
     int _shown;
 
+    // Both take a moment with a photo from a phone. Without a sign of that, it looks as if the button did nothing.
+    bool _opening, _working;
+
+    // Shown on the button, since what is below it can be out of sight on a phone.
+    string? Doing => Busy ?? (_working ? "Getting ready…" : _opening ? "Opening…" : null);
+
     protected override void OnParametersSet()
     {
         // The page around this can render again at any time, and the elements are only handed over once.
@@ -47,6 +55,7 @@
         _laidOut = Pictures;
         _areas = new ElementReference[Pictures.Count];
         _shown = 0;
+        _opening = true;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -63,9 +72,25 @@
             // The pictures can still be read whole.
             Logger.LogWarning(e, "The pictures could not be shown.");
         }
+        _opening = false;
+        StateHasChanged();
     }
 
     async Task Done()
+    {
+        if (_working) return;
+        _working = true;
+        try
+        {
+            await OnDone.InvokeAsync(await Cut());
+        }
+        finally
+        {
+            _working = false;
+        }
+    }
+
+    async Task<List<byte[]>> Cut()
     {
         List<byte[]> parts = [];
         for (var i = 0; i < Pictures.Count; i++)
@@ -80,7 +105,7 @@
                 parts.Add(Pictures[i]);
             }
         }
-        await OnDone.InvokeAsync(parts);
+        return parts;
     }
 
     public async ValueTask DisposeAsync()
