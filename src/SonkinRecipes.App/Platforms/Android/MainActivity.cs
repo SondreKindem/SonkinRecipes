@@ -55,6 +55,8 @@ public class MainActivity : MauiAppCompatActivity
         }
         else if (intent.Action is Intent.ActionSend or Intent.ActionSendMultiple)
         {
+            // After an update, Android can open the app with the last share again, but without what was in it.
+            if (!intent.HasExtra(Intent.ExtraText) && !intent.HasExtra(Intent.ExtraStream) && intent.ClipData is null) return;
             var text = intent.GetStringExtra(Intent.ExtraText);
             var pictures = PicturesIn(intent);
             var resolver = ContentResolver!;
