@@ -116,6 +116,7 @@ public sealed class BuiltInModels(DataFolder data, HttpMessageHandler handler, R
             {
                 InvalidDataException => "The download was damaged on the way. Try again.",
                 HttpRequestException { StatusCode: not null } => "The model could not be downloaded, because huggingface.co refused.",
+                HttpRequestException or OperationCanceledException when Interlocked.Read(ref download.Done) == 0 => "The server could not connect to huggingface.co. Check that it can reach the internet, and try again.",
                 HttpRequestException or HttpIOException or OperationCanceledException => "The connection to huggingface.co broke. What has arrived is kept, so you can try again.",
                 _ => "The model could not be stored. Check that the server has enough disk space.",
             };
@@ -138,7 +139,9 @@ public sealed class BuiltInModels(DataFolder data, HttpMessageHandler handler, R
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, file.Address);
             if (have > 0) request.Headers.Range = new RangeHeaderValue(have, null);
-            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel);
+            using var hurry = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+            hurry.CancelAfter(TimeSpan.FromMinutes(1));
+            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, hurry.Token);
             response.EnsureSuccessStatusCode();
             // Not every server can start in the middle.
             if (response.StatusCode != HttpStatusCode.PartialContent) have = 0;

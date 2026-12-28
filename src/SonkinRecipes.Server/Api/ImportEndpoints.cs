@@ -22,10 +22,10 @@ public static class ImportEndpoints
         services.AddSingleton<ReadingSettingsStore>();
         services.AddSingleton<ImportStore>();
         services.AddSingleton(_ => new PageFetcher(PageFetcher.PublicOnly()));
-        services.AddSingleton(_ => new AiReader(new SocketsHttpHandler { AllowAutoRedirect = false }));
+        services.AddSingleton(_ => new AiReader(Connections.Handler(redirects: false)));
         services.AddSingleton<IPictureReader>(_ => new PictureReader(Models));
         services.AddSingleton<IModelRunner, LlamaServer>();
-        services.AddSingleton(all => ActivatorUtilities.CreateInstance<BuiltInModels>(all, new SocketsHttpHandler()));
+        services.AddSingleton(all => ActivatorUtilities.CreateInstance<BuiltInModels>(all, Connections.Handler()));
         services.AddHostedService(all => all.GetRequiredService<BuiltInModels>());
         services.AddSingleton<ImportReader>();
         services.AddSingleton<ImportRunner>();

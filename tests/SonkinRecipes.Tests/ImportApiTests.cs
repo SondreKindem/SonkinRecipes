@@ -447,6 +447,11 @@ public sealed class ImportApiTests : IDisposable
         Assert.Equal(ModelStates.Absent, info.State);
         Assert.Contains("damaged", info.Error);
 
+        _web.Answer = _ => throw new HttpRequestException("No route to host");
+        info = await Download();
+        Assert.Equal(ModelStates.Absent, info.State);
+        Assert.Contains("could not connect", info.Error);
+
         Directory.CreateDirectory(Path.Combine(_server.DataPath, "models"));
         await System.IO.File.WriteAllBytesAsync(models.PathOf(model.Text) + ".part", text[..50_000]);
         _web.Answer = request =>

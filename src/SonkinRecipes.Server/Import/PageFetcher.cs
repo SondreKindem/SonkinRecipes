@@ -38,17 +38,7 @@ public sealed class PageFetcher(HttpMessageHandler handler) : IDisposable
             var addresses = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, cancel);
             var allowed = addresses.Where(IsPublic).ToArray();
             if (allowed.Length == 0) throw new ImportException("This address is not on the public internet, so the server will not open it.");
-            var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-            try
-            {
-                await socket.ConnectAsync(allowed, context.DnsEndPoint.Port, cancel);
-                return new NetworkStream(socket, ownsSocket: true);
-            }
-            catch
-            {
-                socket.Dispose();
-                throw;
-            }
+            return await Connections.Open(allowed, context.DnsEndPoint.Port, cancel);
         },
     };
 
