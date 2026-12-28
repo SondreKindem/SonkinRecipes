@@ -4,6 +4,14 @@ A self-hosted home for your recipes. One household shares one collection, and a 
 
 You can add, edit, read, search and tag recipes in the browser, and import them from websites, photos, screenshots and text. You can also put dishes together into menus and plan your weeks, alone or together. It needs a browser from the middle of 2025 or newer. There is an Android app that connects to your server.
 
+![The recipe list on a computer, with each dish on a round plate](docs/screenshots/recipes.webp)
+
+<p align="center">
+  <img src="docs/screenshots/recipe.webp" width="32%" alt="A recipe on a phone">
+  <img src="docs/screenshots/import.webp" width="32%" alt="Checking a recipe that was read from a picture, with each line shown beside its part of the picture">
+  <img src="docs/screenshots/week.webp" width="32%" alt="A week of planned lunches and dinners">
+</p>
+
 ## Run it
 
 You need Docker.
