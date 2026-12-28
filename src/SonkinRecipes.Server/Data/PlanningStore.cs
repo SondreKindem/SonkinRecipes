@@ -13,9 +13,11 @@ public sealed class PlanningStore(AppDb db, TimeProvider time)
     public async Task<List<MenuSummary>> ListMenus(CancellationToken cancel)
     {
         var menus = (await db.Menus.AsNoTracking().Select(m => m.Json).ToListAsync(cancel)).Select(Read<Menu>).ToList();
-        var titles = await TitlesOf(menus.SelectMany(m => m.Dishes()).Where(d => d.Text is null).Select(d => d.RecipeId), cancel);
+        var recipes = await RecipesOf(menus.SelectMany(m => m.Dishes()).Select(d => d.RecipeId), cancel);
         return menus.OrderByDescending(m => m.UpdatedAt)
-            .Select(m => new MenuSummary(m.Id, m.Title, m.Dishes().Select(d => d.Text ?? titles.GetValueOrDefault(d.RecipeId!)).OfType<string>().ToList()))
+            .Select(m => new MenuSummary(m.Id, m.Title,
+                m.Dishes().Select(d => d.Text ?? recipes.GetValueOrDefault(d.RecipeId!)?.Title).OfType<string>().ToList(),
+                m.Dishes().Select(d => recipes.GetValueOrDefault(d.RecipeId ?? "")).OfType<RecipeSummary>().Take(MenuSummary.MaxRecipes).ToList()))
             .ToList();
     }
 
@@ -143,12 +145,12 @@ public sealed class PlanningStore(AppDb db, TimeProvider time)
             && (menus.Count == 0 || await db.Menus.CountAsync(m => menus.Contains(m.Id), cancel) == menus.Count);
     }
 
-    async Task<Dictionary<string, string>> TitlesOf(IEnumerable<string?> recipeIds, CancellationToken cancel)
+    async Task<Dictionary<string, RecipeSummary>> RecipesOf(IEnumerable<string?> recipeIds, CancellationToken cancel)
     {
         var ids = recipeIds.OfType<string>().Distinct().ToList();
         if (ids.Count == 0) return [];
         var found = await db.Recipes.AsNoTracking().Where(r => ids.Contains(r.Id)).Select(r => r.Json).ToListAsync(cancel);
-        return found.Select(Read<Recipe>).ToDictionary(r => r.Id, r => r.Title);
+        return found.Select(Read<Recipe>).Select(RecipeStore.Summarize).ToDictionary(r => r.Id);
     }
 
     static string IdOf(DateOnly start) => $"week-{start:O}";

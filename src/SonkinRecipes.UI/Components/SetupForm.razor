@@ -2,8 +2,8 @@
 @inject SessionState Session
 
 <PageTitle>Set up Sonkin Recipes</PageTitle>
-<div class="wrap">
-    <form class="panel narrow" @onsubmit="Submit">
+<Door>
+    <form class="form" @onsubmit="Submit">
         <h1>Set up your server</h1>
         <p>Create the first admin. You can connect Pocket ID or another login provider afterwards.</p>
         <label>
@@ -20,7 +20,7 @@
         <ErrorNote Message="@_error" />
         <div><button type="submit" class="btn pri" disabled="@_busy">Create admin</button></div>
     </form>
-</div>
+</Door>
 
 @code {
     string _code = "", _userName = "", _password = "";

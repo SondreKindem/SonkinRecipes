@@ -1,7 +1,10 @@
 @implements IDisposable
 
 @* Tells what to search for once the person has stopped typing for a moment. *@
-<input class="search" type="search" aria-label="@Label" placeholder="@Label" value="@_text" @oninput="Typed" />
+<div class="search">
+    <Icon Name="search" />
+    <input type="search" aria-label="@Label" placeholder="@Label" value="@_text" @oninput="Typed" />
+</div>
 
 @code {
     [Parameter] public string Label { get; set; } = "Search recipes and ingredients";

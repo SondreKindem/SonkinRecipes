@@ -1,6 +1,7 @@
 @inherits LayoutComponentBase
 @implements IDisposable
 @inject SessionState Session
+@inject NavigationManager Navigation
 
 <div class="app">
     @if (Session.Current is { User: { } user })
@@ -8,22 +9,20 @@
         <header class="top">
             <a class="brand" href="">Sonkin Recipes</a>
             <nav aria-label="Main">
-                <NavLink href="" Match="NavLinkMatch.All">Recipes</NavLink>
+                <NavLink class="@OnRecipe" href="" Match="NavLinkMatch.All">Recipes</NavLink>
                 <NavLink href="week">Week</NavLink>
                 <NavLink href="menus">Menus</NavLink>
             </nav>
-            <a class="add" href="import">Add recipe</a>
-            <NavLink class="cog" href="settings" aria-label="Settings">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4a3 3 0 1 0 0 6a3 3 0 1 0 0-6M8 14a3 3 0 1 0 0 6a3 3 0 1 0 0-6"></path></svg>
-            </NavLink>
+            <a class="add" href="import"><Icon Name="plus" Size="18" /><span>Add<span class="roomy"> recipe</span></span></a>
+            <NavLink class="cog" href="settings" aria-label="Settings"><Icon Name="settings" Size="24" /></NavLink>
         </header>
         <main>
             <CascadingValue Value="user">@Body</CascadingValue>
         </main>
         <nav class="tabs" aria-label="Main">
-            <NavLink href="" Match="NavLinkMatch.All"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1-2-2zM4 19a2 2 0 0 1 2-2h14"></path></svg>Recipes</NavLink>
-            <NavLink href="week"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v15H4zM4 11h16M8 3v5M16 3v5"></path></svg>Week</NavLink>
-            <NavLink href="menus"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21V3c-3 1-4 5-4 9h4"></path></svg>Menus</NavLink>
+            <NavLink class="@OnRecipe" href="" Match="NavLinkMatch.All"><Icon Name="recipes" Size="24" />Recipes</NavLink>
+            <NavLink href="week"><Icon Name="week" Size="24" />Week</NavLink>
+            <NavLink href="menus"><Icon Name="menus" Size="24" />Menus</NavLink>
         </nav>
     }
     else
@@ -32,7 +31,7 @@
         <main>
             @if (_error is not null)
             {
-                <div class="wrap"><div class="panel">
+                <Door Color="rhubarb" Drawing="other">
                     <h1>The server is not answering</h1>
                     <p>@_error</p>
                     <div class="row">
@@ -42,7 +41,7 @@
                             <button type="button" class="btn" @onclick="Device.ForgetServer">Use another server</button>
                         }
                     </div>
-                </div></div>
+                </Door>
             }
             else if (Session.Current is not null && Device is not null)
             {
@@ -64,6 +63,9 @@
     [CascadingParameter] public IDeviceApp? Device { get; set; }
 
     string? _error;
+
+    /// <summary>A recipe belongs under Recipes, although its address does not start with that page's.</summary>
+    string? OnRecipe => Navigation.ToBaseRelativePath(Navigation.Uri).StartsWith("recipes/") ? "active" : null;
 
     protected override async Task OnInitializedAsync()
     {

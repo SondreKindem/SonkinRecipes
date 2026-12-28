@@ -4,8 +4,8 @@
 
 @* The app opens this in the phone's browser. Whoever is not signed in there yet does that first. *@
 <PageTitle>Sign in to the app</PageTitle>
-<div class="wrap">
-    <div class="panel narrow">
+<Door>
+    <div class="form">
         @if (_done is not null)
         {
             <h1>You are signed in</h1>
@@ -21,7 +21,7 @@
             <div><button type="button" class="btn pri" disabled="@_busy" @onclick="Allow">Let the app in</button></div>
         }
     </div>
-</div>
+</Door>
 
 @code {
     [CascadingParameter] public required SignedInUser User { get; set; }

@@ -140,7 +140,7 @@ const steps = {
     if (!front().includes(APP)) throw new Error('The app did not come back to the front');
   },
   async 'shows pictures from the server'() {
-    await until('the picture', () => inApp(`document.querySelector('img.pic')?.naturalWidth > 100`));
+    await until('the picture', () => inApp(`document.querySelector('.card .plate[src*="/images/"]')?.naturalWidth > 100`));
     shoot('recipes');
   },
   async 'goes back with the back button'() {
@@ -194,7 +194,7 @@ const steps = {
   async 'shows the phone in settings, and signs out'() {
     await inApp(`document.querySelector('a.cog').click()`);
     await sees(inApp, 'This phone');
-    await sees(inApp, `Connected to http://${SERVER}`);
+    await sees(inApp, SERVER);
     shoot('settings');
     await press(inApp, 'Sign out');
     await sees(inApp, 'Sign in with the browser');

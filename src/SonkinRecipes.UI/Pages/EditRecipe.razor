@@ -20,12 +20,15 @@
 else
 {
     <form @onsubmit="Save" @oninput="() => _changed = true">
-        <div class="wrap">
-            <div class="panel form">
+        <div class="split edit">
+            <div class="side @Looks.Color(_recipe!.Color)">
+                <Plate Url="@(_recipe.Cover() is { } cover ? Api.ImageUrl(_recipe.Id, cover.Id) : null)" Tags="_recipe.Tags" />
                 <h1>@Heading</h1>
+            </div>
+            <div class="body form">
                 <RecipeFields Draft="d" OnChange="() => _changed = true">
                     <Picture>
-                        <PictureField @ref="_picture" Recipe="_recipe!" OnChange="() => _changed = true" />
+                        <PictureField @ref="_picture" Recipe="_recipe" OnChange="() => _changed = true" />
                     </Picture>
                 </RecipeFields>
             </div>

@@ -12,7 +12,8 @@ public sealed class ImportStore(IDbContextFactory<AppDb> databases, ImageStore i
     {
         await using var db = await databases.CreateDbContextAsync(cancel);
         var rows = await db.Imports.AsNoTracking().OrderByDescending(i => i.CreatedAt).Select(i => i.Json).ToListAsync(cancel);
-        return rows.Select(Read).Select(d => new ImportSummary(d.Id, d.Kind, d.State, d.Recipe.Title == "" ? null : d.Recipe.Title, d.Recipe.Source?.Url, d.CreatedAt)).ToList();
+        return rows.Select(Read).Select(d => new ImportSummary(d.Id, d.Kind, d.State, d.Recipe.Title == "" ? null : d.Recipe.Title, d.Recipe.Source?.Url, d.CreatedAt,
+            d.Checks.Count(c => c.Message is not null), d.Recipe.Cover()?.Id, d.Recipe.Tags)).ToList();
     }
 
     public async Task<ImportDraft?> Get(string id, CancellationToken cancel)

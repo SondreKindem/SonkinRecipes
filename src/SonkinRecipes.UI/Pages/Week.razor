@@ -4,55 +4,63 @@
 @inject RecipeApi Api
 
 <PageTitle>Week plan</PageTitle>
-<div class="wrap">
-    <ErrorNote Message="@_error" />
-    @if (_week is { } week)
-    {
-        <div class="row between">
-            <div>
-                <h1>@week.Name</h1>
-                <p class="sm">@week.Dates</p>
-            </div>
-            <div class="row">
-                @if (week.Start != WeekPlan.StartOf(Today))
-                {
-                    <a class="btn" href="week">This week</a>
-                }
-                <a class="btn" href="@PlannedWeek.Link(week.Start.AddDays(-7))">Previous</a>
-                <a class="btn" href="@PlannedWeek.Link(week.Start.AddDays(7))">Next</a>
-            </div>
+@if (_error is not null)
+{
+    <div class="wrap"><ErrorNote Message="@_error" /></div>
+}
+@if (_week is { } week)
+{
+    <div class="wrap head">
+        <div class="named">
+            <h1>@week.Name</h1>
+            <p>@week.Dates</p>
         </div>
-        @if (_moving is { } moving)
-        {
-            <div class="note row between" role="status">
-                <span>Choose the new place for <b>@moving.Title</b>. @(moving.From == week.Start ? "If something is there already, they swap." : "")</span>
-                <button type="button" class="txt" @onclick="() => _moving = null">Cancel</button>
-            </div>
-        }
-        <div class="week" style="--places: @week.Meals.Count">
-            @foreach (var day in week.Days)
+        <div class="row">
+            @if (week.Start != WeekPlan.StartOf(Today))
             {
-                <section class="day @(day == Today ? "now" : "")" aria-label="@PlannedWeek.DayName(day)">
-                    <header><b>@PlannedWeek.DayName(day)</b><span class="sm">@PlannedWeek.DayAndMonth(day)</span></header>
-                    @foreach (var meal in week.Meals)
-                    {
-                        @Place(week, day, meal, week.At(day, meal).ToList())
-                    }
-                </section>
+                <a class="btn" href="week">This week</a>
             }
+            <a class="round" href="@PlannedWeek.Link(week.Start.AddDays(-7))" aria-label="Previous week"><Icon Name="left" /></a>
+            <a class="round" href="@PlannedWeek.Link(week.Start.AddDays(7))" aria-label="Next week"><Icon Name="right" /></a>
         </div>
-        <section class="stack">
-            <h2>Any day this week</h2>
-            <div class="anyday">
-                @foreach (var entry in week.AnyDay)
-                {
-                    @Meal(week, entry, null)
-                }
-                @AddButton(null, null, null)
-            </div>
-        </section>
+    </div>
+    @if (_moving is { } moving)
+    {
+        <div class="band moving" role="status">
+            <span>Choose the new place for <b>@moving.Title</b>. @(moving.From == week.Start ? "If something is there already, they swap." : "")</span>
+            <button type="button" class="txt" @onclick="() => _moving = null">Cancel</button>
+        </div>
     }
-</div>
+    <div class="week" style="--places: @week.Meals.Count">
+        @* On a wide screen the meals are rows across the week, with their names above them. *@
+        @foreach (var (meal, row) in week.Meals.Select((m, i) => (m, i)))
+        {
+            <h2 class="meal" style="--row: @row" aria-hidden="true">@PlannedWeek.MealName(meal)</h2>
+        }
+        @foreach (var (day, column) in week.Days.Select((d, i) => (d, i)))
+        {
+            <section class="day @(day == Today ? "now" : "")" style="--column: @(column + 1)" aria-label="@PlannedWeek.DayName(day)">
+                <header><b>@PlannedWeek.DayName(day)[..3]<span>@PlannedWeek.DayName(day)[3..]</span></b> @PlannedWeek.ShortDate(day)</header>
+                <div class="places">
+                    @foreach (var (meal, row) in week.Meals.Select((m, i) => (m, i)))
+                    {
+                        @Place(week, day, meal, row, week.At(day, meal).ToList())
+                    }
+                </div>
+            </section>
+        }
+    </div>
+    <section>
+        <h2 class="meal">Any day this week</h2>
+        <div class="anyday">
+            @foreach (var entry in week.AnyDay)
+            {
+                @Meal(week, entry, null)
+            }
+            @AddButton(null, null, null)
+        </div>
+    </section>
+}
 
 @if (_picking is { } place)
 {
@@ -73,9 +81,9 @@ else if (_open is { } entry && _week is not null)
             <div class="row between">
                 <span>Cook for</span>
                 <span class="step">
-                    <button type="button" aria-label="Fewer servings" disabled="@(_busy || servings <= 1)" @onclick="() => Cook(entry, Math.Max(1, servings - 1))">−</button>
+                    <button type="button" aria-label="Fewer servings" disabled="@(_busy || servings <= 1)" @onclick="() => Cook(entry, Math.Max(1, servings - 1))"><Icon Name="minus" Size="18" /></button>
                     <span aria-live="polite">@Words.Servings(servings)</span>
-                    <button type="button" aria-label="More servings" disabled="@_busy" @onclick="() => Cook(entry, servings + 1)">+</button>
+                    <button type="button" aria-label="More servings" disabled="@_busy" @onclick="() => Cook(entry, servings + 1)"><Icon Name="plus" Size="18" /></button>
                 </span>
             </div>
         }
@@ -140,13 +148,13 @@ else if (_open is { } entry && _week is not null)
     }
 
     /// <summary>Shows a place in the week with what is planned there.</summary>
-    RenderFragment Place(PlannedWeek week, DateOnly day, string? meal, List<PlannedMeal> entries) => __builder =>
+    RenderFragment Place(PlannedWeek week, DateOnly day, string? meal, int row, List<PlannedMeal> entries) => __builder =>
     {
-        <div class="place">
+        <div class="place @(entries.Count == 0 ? "bare" : "")" style="--row: @row">
             @if (_moving is not null && entries.Count > 0)
             {
                 <button type="button" class="slot target" disabled="@_busy" @onclick="() => MoveTo(day, meal)">
-                    <span class="sm">@PlannedWeek.MealName(meal)</span>
+                    <span class="unseen">@PlannedWeek.MealName(meal)</span>
                     <b>@string.Join(", ", entries.Select(week.TitleOf))</b>
                 </button>
             }
@@ -166,20 +174,23 @@ else if (_open is { } entry && _week is not null)
 
     RenderFragment Meal(PlannedWeek week, PlannedMeal entry, string? label) => __builder =>
     {
-        <button type="button" class="slot @(entry.MenuId is null ? "" : "menu")" disabled="@(_moving is not null)" @onclick="() => _open = entry">
+        var recipe = week.RecipeOf(entry);
+        <button type="button" class="slot @(entry.MenuId is not null ? "menu" : recipe is null ? "mist" : Looks.Color(recipe.Color))" disabled="@(_moving is not null)" @onclick="() => _open = entry">
             @if (label is not null)
             {
-                <span class="sm">@label</span>
+                <span class="unseen">@label</span>
             }
-            @if (week.RecipeOf(entry) is { CoverId: { } cover } recipe)
+            @if (recipe is not null)
             {
-                <img class="pic" src="@Api.ImageUrl(recipe.Id, cover)" alt="" loading="lazy" />
+                <Plate Recipe="recipe" />
             }
-            <b>@week.TitleOf(entry)</b>
-            @if (week.DetailsOf(entry) is { Length: > 0 } details)
-            {
-                <span class="sm">@details</span>
-            }
+            <span>
+                <b>@week.TitleOf(entry)</b>
+                @if (week.DetailsOf(entry) is { Length: > 0 } details)
+                {
+                    <span class="sm">@details</span>
+                }
+            </span>
         </button>
     };
 
@@ -188,11 +199,14 @@ else if (_open is { } entry && _week is not null)
         <button type="button" class="slot free @(_moving is null ? "" : "target")" disabled="@_busy"
                 aria-label="@(_moving is null ? "Add" : "Move") to @(day is { } d ? $"{PlannedWeek.DayName(d)}, {label!.ToLowerInvariant()}" : "any day this week")"
                 @onclick="() => Choose(day, meal)">
-            @if (label is not null)
+            @if (_moving is null)
             {
-                <span class="sm">@label</span>
+                <Icon Name="plus" Size="22" />
             }
-            <b>@(_moving is null ? "Add" : "Move here")</b>
+            else
+            {
+                <b>Move here</b>
+            }
         </button>
     };
 

@@ -4,21 +4,29 @@
 @inject NavigationManager Navigation
 
 <PageTitle>Settings</PageTitle>
-<div class="wrap">
-    <div class="panel form">
+<div class="split settings">
+    <div class="side on sage">
         <h1>Settings</h1>
-        <div class="row between">
-            <span>Signed in as @User.Name</span>
-            <button type="button" class="btn" @onclick="SignOut">Sign out</button>
-        </div>
-        @if (Device is not null)
-        {
-            <div class="row between">
-                <span class="where">Connected to @Api.Server</span>
-                <button type="button" class="btn" @onclick="ChangeServer">Use another server</button>
-            </div>
-        }
+        <ul class="pills">
+            <li class="pill">
+                <span><b>@User.Name</b>Signed in@(User.IsAdmin ? ", admin" : "")</span>
+                <button type="button" class="btn quiet" @onclick="SignOut">Sign out</button>
+            </li>
+            @if (Device is not null)
+            {
+                <li class="pill">
+                    <span><b>@(Uri.TryCreate(Api.Server, UriKind.Absolute, out var server) ? server.Authority : Api.Server)</b>This phone's server</span>
+                    <button type="button" class="btn quiet" aria-label="Use another server" @onclick="ChangeServer">Change</button>
+                </li>
+            }
+        </ul>
         <PhoneList CanConnect="Device is null" />
+        @if (!User.IsAdmin || _settings is null)
+        {
+            <ErrorNote Message="@_error" />
+        }
+    </div>
+    <div class="body form">
         @if (User.IsAdmin)
         {
             <ReadingSettingsForm />
@@ -40,11 +48,13 @@
                     <p><code>@((s.PublicUrl ?? "").Trim().TrimEnd('/'))/signin-oidc</code></p>
                 </div>
                 <label>Provider's address<input type="text" inputmode="url" placeholder="https://id.example.com" @bind="s.Authority" /></label>
+                <div class="meta">
                 <label>Client ID<input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" @bind="s.ClientId" /></label>
                 <label>
                     Client secret
                     <input type="password" autocomplete="off" placeholder="@(s.HasClientSecret ? "Saved. Leave empty to keep it." : "")" @bind="s.ClientSecret" />
                 </label>
+                </div>
                 <label>Name on the sign-in button<input type="text" placeholder="Pocket ID" @bind="s.ProviderName" /></label>
                 <div class="meta">
                     <label>
@@ -56,9 +66,9 @@
                         <input type="text" autocapitalize="none" placeholder="Nobody becomes admin" @bind="s.AdminGroup" />
                     </label>
                 </div>
-                <label class="check">
+                <label class="option">
                     <input type="checkbox" @bind="s.PasswordSignIn" />
-                    <span>Allow signing in with a password<span class="sm">A way in if the provider is down. You can turn it off once you have signed in through the provider as an admin.</span></span>
+                    <span><b>Allow signing in with a password</b><span>A way in if the provider is down. You can turn it off once you have signed in through the provider as an admin.</span></span>
                 </label>
                 <ErrorNote Message="@_error" />
                 <div class="row">
@@ -69,10 +79,6 @@
                     }
                 </div>
             </form>
-        }
-        else
-        {
-            <ErrorNote Message="@_error" />
         }
     </div>
 </div>

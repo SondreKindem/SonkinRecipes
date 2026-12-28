@@ -23,7 +23,6 @@
 {
     <section class="list">
         <h2>Ingredients</h2>
-        <div class="er heads" aria-hidden="true"><span>Amount</span><span>Unit</span><span>Ingredient</span></div>
         @foreach (var group in d.Ingredients)
         {
             <div class="list" @key="group">
@@ -42,14 +41,14 @@
                             <PhotoStrip Area="area" Url="@PictureUrl!(area.ImageId)" />
                         }
                         <div class="er">
-                            <input type="text" aria-label="Amount" @bind="line.Amount" />
+                            <input type="text" aria-label="Amount" class="amount" @bind="line.Amount" />
                             <input type="text" aria-label="Unit" autocapitalize="none" @bind="line.Unit" />
                             <input type="text" aria-label="Ingredient" @bind="line.Name" />
-                            <button type="button" class="x" aria-label="Remove ingredient" @onclick="() => Remove(d.Ingredients, group, line)">×</button>
+                            <button type="button" class="x" aria-label="Remove ingredient" @onclick="() => Remove(d.Ingredients, group, line)"><Icon Name="close" Size="18" /></button>
                         </div>
                         @if (doubt is not null)
                         {
-                            <p><span>@doubt</span><button type="button" class="txt" @onclick="() => OnChecked.InvokeAsync(line)">Looks right</button></p>
+                            <p><span>@doubt</span><button type="button" class="btn pri" @onclick="() => OnChecked.InvokeAsync(line)">Looks right</button></p>
                         }
                     </div>
                 }
@@ -65,7 +64,7 @@
         <h2>Steps</h2>
         @foreach (var group in d.Steps)
         {
-            <div class="list" @key="group">
+            <div class="list numbered" @key="group">
                 @if (d.Steps.Count > 1 || group.Name != "")
                 {
                     <input class="group" type="text" aria-label="Name of this part" placeholder="Name of this part, such as Sauce" @bind="group.Name" />
@@ -74,7 +73,7 @@
                 {
                     <div class="es" @key="line">
                         <textarea rows="2" aria-label="Step" @bind="line.Text"></textarea>
-                        <button type="button" class="x" aria-label="Remove step" @onclick="() => Remove(d.Steps, group, line)">×</button>
+                        <button type="button" class="x" aria-label="Remove step" @onclick="() => Remove(d.Steps, group, line)"><Icon Name="close" Size="18" /></button>
                     </div>
                 }
                 <div class="row">

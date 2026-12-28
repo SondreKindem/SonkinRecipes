@@ -14,7 +14,8 @@ public sealed record RecipeSummary(
     decimal? Minutes,
     decimal? Servings,
     List<string> Tags,
-    bool DescriptionOnly);
+    bool DescriptionOnly,
+    string? Color = null);
 
 /// <summary>What an app needs to know before anyone has signed in, and who is signed in.</summary>
 public sealed record Session(bool SetupNeeded, SignedInUser? User, string? ProviderName, bool PasswordSignIn);

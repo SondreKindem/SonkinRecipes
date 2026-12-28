@@ -12,8 +12,8 @@ public sealed class MainPage : ContentPage
     public MainPage(ServerConnection server)
     {
         _server = server;
-        // Shows behind the phone's own bars, and continues the blue header.
-        BackgroundColor = Color.FromArgb("#1d3fa0");
+        // Shows behind the phone's own bars, and continues the white header.
+        BackgroundColor = Colors.White;
         SafeAreaEdges = new(SafeAreaRegions.All);
 
         var web = new BlazorWebView { HostPage = "wwwroot/index.html" };

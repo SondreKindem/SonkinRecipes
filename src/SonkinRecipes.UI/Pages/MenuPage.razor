@@ -3,78 +3,83 @@
 @inject NavigationManager Navigation
 
 <PageTitle>@(_menu?.Title ?? "Menu")</PageTitle>
-<div class="wrap">
-    <div><a class="txt" href="menus">Back to menus</a></div>
-    <ErrorNote Message="@_error" />
-    @if (_missing)
-    {
+@if (_missing)
+{
+    <div class="wrap">
         <h1>This menu is gone</h1>
-        <p>Someone may have deleted it.</p>
-    }
-    else if (_menu is { } m)
+        <p>Someone may have deleted it. <a href="menus">Show all menus</a></p>
+    </div>
+}
+else if (_menu is not { } m)
+{
+    <div class="wrap"><ErrorNote Message="@_error" /></div>
+}
+else
+{
+    <div class="wrap intro">
+        <a class="back" href="menus" aria-label="Back to menus"><span>Menus</span></a>
+        <h1 class="big @Looks.TitleSize(m.Title)">@m.Title</h1>
+        @if (m.Servings is { } people)
+        {
+            <p class="lead">For @people.ToString("0.##") @(people == 1 ? "person" : "people").</p>
+        }
+        @if (m.Description is not null)
+        {
+            <div class="lead md">@MarkdownText.ToHtml(m.Description)</div>
+        }
+        <div class="row acts">
+            <button type="button" class="btn pri" @onclick="() => _planning = true">Add to week</button>
+            <button type="button" class="round" aria-label="Edit or delete" @onclick="() => _more = true"><Icon Name="more" Size="24" /></button>
+        </div>
+        <ErrorNote Message="@_error" />
+    </div>
+    @foreach (var section in m.Sections ?? [])
     {
-        <div class="intro">
-            <h1>@m.Title</h1>
-            @if (m.Servings is { } people)
+        <section class="course" aria-label="@section.Name">
+            @foreach (var (dish, place) in section.Items.Select((d, i) => (d, i)))
             {
-                <p class="sm">For @people.ToString("0.##") @(people == 1 ? "person" : "people")</p>
-            }
-            @if (m.Description is not null)
-            {
-                <div class="md">@MarkdownText.ToHtml(m.Description)</div>
-            }
-            <div class="row">
-                <button type="button" class="btn pri" @onclick="() => _planning = true">Add to week</button>
-                <a class="btn" href="menus/@m.Id/edit">Edit</a>
-                @if (_confirmDelete)
+                var recipe = _recipes.GetValueOrDefault(dish.RecipeId ?? "");
+                var servings = dish.Servings ?? m.Servings;
+                RenderFragment content = @<text>
+                    <span class="name">@(place == 0 ? section.Name : "")</span>
+                    <Plate Recipe="recipe" />
+                    <span class="what">
+                        <b>@(dish.Text ?? recipe?.Title ?? "Deleted recipe")</b>
+                        <span>@string.Join(", ", new[] { recipe is null ? null : Words.Details(recipe), recipe is null || servings is null ? null : $"for {servings:0.##}", dish.Note }.OfType<string>())</span>
+                    </span>
+                </text>;
+                @if (recipe is not null)
                 {
-                    <button type="button" class="btn danger" disabled="@_busy" @onclick="Delete">Delete for everyone</button>
-                    <button type="button" class="btn" @onclick="() => _confirmDelete = false">Keep it</button>
+                    <a class="dish @Looks.Color(recipe.Color)" href="@Words.RecipeLink(recipe.Id, servings)">@content<Icon Name="right" Size="24" /></a>
                 }
                 else
                 {
-                    <button type="button" class="btn" @onclick="() => _confirmDelete = true">Delete</button>
+                    <div class="dish mist">@content</div>
                 }
-            </div>
-        </div>
-        <div>
-            @foreach (var section in m.Sections ?? [])
-            {
-                <section class="course">
-                    <h2>@section.Name</h2>
-                    <div class="list">
-                        @foreach (var dish in section.Items)
-                        {
-                            var recipe = _recipes.GetValueOrDefault(dish.RecipeId ?? "");
-                            <div class="pick">
-                                <RecipeThumb Recipe="recipe" />
-                                <span>
-                                    @if (recipe is not null)
-                                    {
-                                        <a href="@Words.RecipeLink(recipe.Id, dish.Servings ?? m.Servings)"><b>@(dish.Text ?? recipe.Title)</b></a>
-                                        <span class="sm">@Words.Details(recipe)</span>
-                                    }
-                                    else
-                                    {
-                                        <b>@(dish.Text ?? "Deleted recipe")</b>
-                                    }
-                                    @if (dish.Note is not null)
-                                    {
-                                        <span class="sm">@dish.Note</span>
-                                    }
-                                </span>
-                            </div>
-                        }
-                    </div>
-                </section>
             }
-            @if (m.Sections is null)
-            {
-                <p>There are no dishes yet. <a href="menus/@m.Id/edit">Add some</a></p>
-            }
-        </div>
+        </section>
     }
-</div>
+    @if (m.Sections is null)
+    {
+        <div class="wrap"><p>There are no dishes yet. <a href="menus/@m.Id/edit">Add some</a></p></div>
+    }
+}
+@if (_more)
+{
+    <Dialog Title="@(_confirmDelete ? "Delete it?" : "Change it")" OnClose="CloseMore">
+        @if (_confirmDelete)
+        {
+            <p>“@_menu!.Title” disappears for everyone. The recipes in it stay.</p>
+            <button type="button" class="btn danger" disabled="@_busy" @onclick="Delete">Delete for everyone</button>
+            <button type="button" class="btn" @onclick="CloseMore">Keep it</button>
+        }
+        else
+        {
+            <a class="btn" href="menus/@Id/edit">Edit</a>
+            <button type="button" class="btn remove" @onclick="() => _confirmDelete = true">Delete</button>
+        }
+    </Dialog>
+}
 @if (_planning)
 {
     <AddToWeek Entry="new() { MenuId = Id }" OnClose="() => _planning = false" />
@@ -86,7 +91,7 @@
     Menu? _menu;
     Dictionary<string, RecipeSummary> _recipes = [];
     string? _error;
-    bool _missing, _confirmDelete, _busy, _planning;
+    bool _missing, _confirmDelete, _busy, _planning, _more;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -104,8 +109,11 @@
         }
     }
 
+    void CloseMore() => (_more, _confirmDelete) = (false, false);
+
     async Task Delete()
     {
+        CloseMore();
         _busy = true;
         try
         {

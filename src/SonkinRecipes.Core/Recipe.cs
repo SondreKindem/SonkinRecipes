@@ -35,6 +35,9 @@ public sealed record Recipe
     public List<RecipeImage>? Images { get; set; }
     public RecipeSource? Source { get; set; }
     public string? Language { get; set; }
+
+    /// <summary>One of <see cref="RecipeColors"/>, given by the server when the recipe is first saved. It never changes after that.</summary>
+    public string? Color { get; set; }
     public DateTimeOffset? CreatedAt { get; set; }
     public DateTimeOffset? UpdatedAt { get; set; }
 
@@ -45,6 +48,20 @@ public sealed record Recipe
 
     /// <summary>The first stored photo, passing over imported screenshots and scans.</summary>
     public RecipeImage? Cover() => Images?.FirstOrDefault(i => i.File is not null && i.Role != ImageRoles.Original);
+}
+
+/// <summary>The pale colours that recipes are shown on, so each one can be recognized in lists and plans.</summary>
+public static class RecipeColors
+{
+    public static readonly IReadOnlyList<string> All = ["sky", "butter", "sage", "rhubarb", "plum", "apricot"];
+
+    /// <summary>The colour that has gone unused the longest, so recipes beside each other in a list rarely share one.</summary>
+    /// <param name="recent">The colours of the recipes that are there already, newest first.</param>
+    public static string Next(IEnumerable<string?> recent)
+    {
+        var used = recent.Distinct().ToList();
+        return All.MaxBy(color => used.IndexOf(color) is >= 0 and var place ? place : int.MaxValue)!;
+    }
 }
 
 public sealed record IngredientGroup

@@ -47,7 +47,9 @@ public sealed class PlanningTests : IAsyncLifetime
         });
         Assert.Equal("Friday with friends", menu.Title);
         Assert.Equal(["Main", "Dessert"], menu.Sections!.Select(s => s.Name));
-        Assert.Equal(["Fiskesuppe", "Ice cream from the shop"], Assert.Single(await _api.ListMenus()).Dishes);
+        var listed = Assert.Single(await _api.ListMenus());
+        Assert.Equal(["Fiskesuppe", "Ice cream from the shop"], listed.Dishes);
+        Assert.Equal((soup.Id, soup.Color), (Assert.Single(listed.Recipes!).Id, listed.Recipes![0].Color));
 
         var changed = await _api.UpdateMenu(menu with { Title = "Saturday" });
         Assert.Equal((menu.CreatedAt, "Saturday"), (changed.CreatedAt, (await _api.GetMenu(menu.Id))!.Title));

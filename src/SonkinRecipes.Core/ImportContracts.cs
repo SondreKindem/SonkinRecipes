@@ -38,7 +38,9 @@ public sealed record ImportDraft
     public List<SeenPicture>? Seen { get; set; }
 }
 
-public sealed record ImportSummary(string Id, string Kind, string State, string? Title, string? Url, DateTimeOffset CreatedAt);
+/// <param name="Doubts">How many lines need a second look.</param>
+public sealed record ImportSummary(string Id, string Kind, string State, string? Title, string? Url, DateTimeOffset CreatedAt,
+    int Doubts = 0, string? CoverId = null, List<string>? Tags = null);
 
 /// <summary>
 /// Help for checking one ingredient line: what is doubtful about it, and where in a picture it was read.

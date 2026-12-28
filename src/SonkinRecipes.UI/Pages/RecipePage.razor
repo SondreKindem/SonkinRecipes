@@ -3,98 +3,80 @@
 @inject NavigationManager Navigation
 
 <PageTitle>@(_recipe?.Title ?? "Recipe")</PageTitle>
-<div class="wrap">
-    <div><a class="txt" href="">Back to recipes</a></div>
-    <ErrorNote Message="@_error" />
-    @if (_missing)
-    {
+@if (_missing)
+{
+    <div class="wrap">
         <h1>This recipe is gone</h1>
-        <p>Someone may have deleted it.</p>
-    }
-    else if (_recipe is { } r)
-    {
-        <div class="@(r.Cover() is null ? "" : "hero")">
-            @if (r.Cover() is { } cover)
-            {
-                <img class="pic" src="@Api.ImageUrl(r.Id, cover.Id)" alt="@(cover.Caption ?? "")" />
-            }
+        <p>Someone may have deleted it. <a href="">Show all recipes</a></p>
+    </div>
+}
+else if (_recipe is not { } r)
+{
+    <div class="wrap"><ErrorNote Message="@_error" /></div>
+}
+else
+{
+        <section class="hero @(r.Cover() is null ? "drawn" : "") @Looks.Color(r.Color)">
+            <Plate Url="@(r.Cover() is { } cover ? Api.ImageUrl(r.Id, cover.Id) : null)" Tags="r.Tags" />
             <div class="intro">
-                <h1>@r.Title</h1>
-                @if (SourceName is { } from)
+                <a class="back" href="" aria-label="Back to recipes"><Icon Name="left" /><span>Recipes</span></a>
+                <h1 class="@Looks.TitleSize(r.Title)">@r.Title</h1>
+                @if (r.HasStructure() && r.Description is not null && !IntroIsLong)
                 {
-                    <p class="sm">From @if (r.Source?.Url is { } url && RecipeRules.IsWebAddress(url))
-                        {<a href="@url" target="_blank" rel="noopener noreferrer">@from</a>}
-                        else
-                        {@from}</p>
+                    <div class="lead md">@MarkdownText.ToHtml(r.Description)</div>
                 }
-                @if (r.HasStructure() && r.Description is not null)
+                @if (Facts != "" || SourceName is not null || r.Tags is not null)
                 {
-                    <div class="md">@MarkdownText.ToHtml(r.Description)</div>
+                    <p class="facts">
+                        @Facts
+                        @if (SourceName is { } from)
+                        {
+                            <span>From @if (r.Source?.Url is { } url && RecipeRules.IsWebAddress(url))
+                                {<a href="@url" target="_blank" rel="noopener noreferrer">@from</a>}
+                                else
+                                {@from}.</span>
+                        }
+                        @(r.Tags is { } tags ? $" {string.Join(", ", tags)}." : "")
+                    </p>
                 }
-                @if (r.Servings is not null || r.Yield is not null || Times.Count > 0)
-                {
-                    <div class="row facts">
-                        @if (r.Servings is not null && CanScale)
-                        {
-                            <span class="step">
-                                <button type="button" aria-label="Fewer servings" disabled="@(_servings <= 1)" @onclick="() => _servings = Math.Max(1, _servings - 1)">−</button>
-                                <span aria-live="polite">@Words.Servings(_servings)</span>
-                                <button type="button" aria-label="More servings" @onclick="() => _servings++">+</button>
-                            </span>
-                        }
-                        else if (r.Servings is { } servings)
-                        {
-                            <span>@Words.Servings(servings)</span>
-                        }
-                        @if (r.Yield is not null)
-                        {
-                            <span>Makes @r.Yield</span>
-                        }
-                        @foreach (var (label, minutes) in Times)
-                        {
-                            <span>@(Times.Count > 1 ? $"{label} " : "")@Words.Minutes(minutes)</span>
-                        }
-                    </div>
-                }
-                @if (r.Tags is { } tags)
-                {
-                    <p class="sm">@string.Join(", ", tags)</p>
-                }
-                <div class="row">
+                <div class="row acts">
+                    @if (r.Servings is not null && CanScale)
+                    {
+                        <span class="step">
+                            <button type="button" aria-label="Fewer servings" disabled="@(_servings <= 1)" @onclick="() => _servings = Math.Max(1, _servings - 1)"><Icon Name="minus" Size="18" /></button>
+                            <span aria-live="polite">@Words.Servings(_servings)</span>
+                            <button type="button" aria-label="More servings" @onclick="() => _servings++"><Icon Name="plus" Size="18" /></button>
+                        </span>
+                    }
                     <button type="button" class="btn pri" @onclick="() => _planning = true">Add to week</button>
-                    <button type="button" class="btn" @onclick="ShowMenus">Add to menu</button>
-                    <a class="btn" href="recipes/@r.Id/edit">Edit</a>
-                    @if (_confirmDelete)
-                    {
-                        <button type="button" class="btn danger" disabled="@_busy" @onclick="Delete">Delete for everyone</button>
-                        <button type="button" class="btn" @onclick="() => _confirmDelete = false">Keep it</button>
-                    }
-                    else
-                    {
-                        <button type="button" class="btn" @onclick="() => _confirmDelete = true">Delete</button>
-                    }
+                    <button type="button" class="round" aria-label="Edit, delete and more" @onclick="() => _more = true"><Icon Name="more" Size="24" /></button>
                 </div>
+                <ErrorNote Message="@_error" />
             </div>
-        </div>
+        </section>
         @if (r.Source?.Warnings is { Count: > 0 } warnings)
         {
-            <div class="note">
-                <p><b>Not checked yet</b></p>
+            <div class="doubts">
+                <b>Not checked yet</b>
                 <ul>
                     @foreach (var warning in warnings)
                     {
                         <li>@warning</li>
                     }
                 </ul>
-                <div><button type="button" class="txt" disabled="@_busy" @onclick="MarkChecked">Mark as checked</button></div>
+                <button type="button" class="btn pri" disabled="@_busy" @onclick="MarkChecked">Mark as checked</button>
             </div>
+        }
+        @if (r.HasStructure() && r.Description is not null && IntroIsLong)
+        {
+            <div class="prose md">@MarkdownText.ToHtml(r.Description)</div>
         }
         @if (r.HasStructure())
         {
             <div class="@(r.Ingredients is null || r.Steps is null ? "" : "two")">
                 @if (r.Ingredients is { } ingredients)
                 {
-                    <section class="stack">
+                    <section class="ings @(ingredients.Any(g => g.Items.Any(i => Show(i).Amount != "")) ? "" : "plain")">
                         <h2>Ingredients</h2>
                         @foreach (var group in ingredients)
                         {
@@ -114,7 +96,7 @@
                 }
                 @if (r.Steps is { } steps)
                 {
-                    <section class="stack">
+                    <section class="how">
                         <h2>Steps</h2>
                         @foreach (var group in steps)
                         {
@@ -137,38 +119,59 @@
         {
             <div class="prose md">@MarkdownText.ToHtml(r.Description)</div>
         }
-        @if (r.Notes is not null)
+        @if (r.Notes is not null || r.Nutrition is not null || HasOriginal)
         {
-            <section class="stack">
-                <h2>Our notes</h2>
-                <div class="quote md">@MarkdownText.ToHtml(r.Notes)</div>
-            </section>
+            <div class="wrap">
+                @if (r.Notes is not null)
+                {
+                    <section class="stack">
+                        <h2>Our notes</h2>
+                        <div class="quote md">@MarkdownText.ToHtml(r.Notes)</div>
+                    </section>
+                }
+                @if (r.Nutrition is not null)
+                {
+                    <p class="sm">Nutrition: @r.Nutrition</p>
+                }
+                @if (HasOriginal)
+                {
+                    <details>
+                        <summary>Show the original</summary>
+                        <div class="stack">
+                            @foreach (var image in Originals)
+                            {
+                                <img class="paper" src="@Api.ImageUrl(r.Id, image.Id)" alt="@(image.Caption ?? "The original")" loading="lazy" />
+                            }
+                            @if (Originals.Count == 0)
+                            {
+                                <p class="quote asis">@r.Source!.OriginalText</p>
+                            }
+                        </div>
+                    </details>
+                }
+            </div>
         }
-        @if (r.Nutrition is not null)
-        {
-            <p class="sm">Nutrition: @r.Nutrition</p>
-        }
-        @if (Originals.Count > 0 || r.Source?.OriginalText is not null)
-        {
-            <details>
-                <summary>Show the original</summary>
-                <div class="stack">
-                    @foreach (var image in Originals)
-                    {
-                        <img class="paper" src="@Api.ImageUrl(r.Id, image.Id)" alt="@(image.Caption ?? "The original")" loading="lazy" />
-                    }
-                    @if (Originals.Count == 0)
-                    {
-                        <p class="quote asis">@r.Source!.OriginalText</p>
-                    }
-                </div>
-            </details>
-        }
-    }
-</div>
+}
 @if (_planning)
 {
     <AddToWeek Entry="new() { RecipeId = Id, Servings = _servings == _recipe?.Servings || _recipe?.Servings is null ? null : _servings }" OnClose="() => _planning = false" />
+}
+@if (_more)
+{
+    <Dialog Title="@(_confirmDelete ? "Delete it?" : "Change it")" OnClose="CloseMore">
+        @if (_confirmDelete)
+        {
+            <p>“@_recipe!.Title” disappears for everyone.</p>
+            <button type="button" class="btn danger" disabled="@_busy" @onclick="Delete">Delete for everyone</button>
+            <button type="button" class="btn" @onclick="CloseMore">Keep it</button>
+        }
+        else
+        {
+            <a class="btn" href="recipes/@Id/edit">Edit</a>
+            <button type="button" class="btn" @onclick="ShowMenus">Add to menu</button>
+            <button type="button" class="btn remove" @onclick="() => _confirmDelete = true">Delete</button>
+        }
+    </Dialog>
 }
 @if (_menus is not null)
 {
@@ -176,8 +179,8 @@
         <div class="choices">
             @foreach (var menu in _menus)
             {
-                <a class="opt" href="menus/@menu.Id/edit?recipe=@Id">
-                    <RecipeThumb Mark="Menu" />
+                <a class="opt mist" href="menus/@menu.Id/edit?recipe=@Id">
+                    <Plate Recipe="@menu.Recipes?.FirstOrDefault()" />
                     <span><b>@menu.Title</b><span class="sm">@Words.Dishes(menu)</span></span>
                 </a>
             }
@@ -196,7 +199,7 @@
     List<MenuSummary>? _menus;
     decimal _servings;
     string? _error;
-    bool _missing, _confirmDelete, _busy, _planning;
+    bool _missing, _confirmDelete, _busy, _planning, _more;
 
     bool CanScale => _recipe?.Ingredients?.SelectMany(g => g.Items).Any(i => i.Amount is not null) == true;
 
@@ -204,6 +207,19 @@
         : string.Join(", ", new[] { source.Author, source.Name ?? (Uri.TryCreate(source.Url, UriKind.Absolute, out var url) ? url.Host : null) }.OfType<string>()) is { Length: > 0 } name ? name : null;
 
     List<RecipeImage> Originals => _recipe?.Images?.Where(i => i.Role == ImageRoles.Original && i.File is not null).ToList() ?? [];
+
+    bool HasOriginal => Originals.Count > 0 || _recipe?.Source?.OriginalText is not null;
+
+    /// <summary>A long introduction would push the rest of the recipe's top out of sight.</summary>
+    bool IntroIsLong => _recipe?.Description?.Length > 280;
+
+    /// <summary>Times and amounts, each as a sentence.</summary>
+    string Facts => string.Concat(new[]
+        {
+            Times.Count == 0 ? null : string.Join(", ", Times.Select(t => (Times.Count > 1 ? $"{t.Label.ToLowerInvariant()} " : "") + Words.Minutes(t.Minutes))),
+            _recipe!.Servings is { } servings && !CanScale ? Words.Servings(servings) : null,
+            _recipe.Yield is { } yield ? $"Makes {yield}" : null,
+        }.OfType<string>().Select(fact => $"{char.ToUpperInvariant(fact[0])}{fact[1..]}. "));
 
     List<(string Label, decimal Minutes)> Times => new (string Label, decimal? Minutes)[]
         {
@@ -234,8 +250,11 @@
         return ($"{amount} {parts.Unit}".Trim(), parts.Name);
     }
 
+    void CloseMore() => (_more, _confirmDelete) = (false, false);
+
     async Task ShowMenus()
     {
+        CloseMore();
         _error = null;
         try
         {
@@ -264,6 +283,7 @@
 
     async Task Delete()
     {
+        CloseMore();
         _busy = true;
         try
         {

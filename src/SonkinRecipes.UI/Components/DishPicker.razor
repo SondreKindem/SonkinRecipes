@@ -20,8 +20,8 @@
     <div class="choices">
         @foreach (var recipe in _recipes ?? [])
         {
-            <button @key="recipe.Id" type="button" class="opt" @onclick="() => OnPick.InvokeAsync(new() { RecipeId = recipe.Id })">
-                <RecipeThumb Recipe="recipe" />
+            <button @key="recipe.Id" type="button" class="opt @Looks.Color(recipe.Color)" @onclick="() => OnPick.InvokeAsync(new() { RecipeId = recipe.Id })">
+                <Plate Recipe="recipe" />
                 <span><b>@recipe.Title</b><span class="sm">@Words.Details(recipe)</span></span>
             </button>
         }
@@ -36,8 +36,8 @@ else if (_tab == Tab.Menus)
     <div class="choices">
         @foreach (var menu in _menus ?? [])
         {
-            <button @key="menu.Id" type="button" class="opt" @onclick="() => OnPick.InvokeAsync(new() { MenuId = menu.Id })">
-                <RecipeThumb Mark="Menu" />
+            <button @key="menu.Id" type="button" class="opt mist" @onclick="() => OnPick.InvokeAsync(new() { MenuId = menu.Id })">
+                <Plate Recipe="@menu.Recipes?.FirstOrDefault()" />
                 <span><b>@menu.Title</b><span class="sm">@Words.Dishes(menu)</span></span>
             </button>
         }

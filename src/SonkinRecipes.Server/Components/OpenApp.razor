@@ -6,7 +6,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#1d3fa0" />
+    <meta name="theme-color" content="#ffffff" />
     <title>Open the Sonkin Recipes app</title>
     <link rel="icon" type="image/svg+xml" href="/_content/SonkinRecipes.UI/icon.svg" />
     <link rel="stylesheet" href="/_content/SonkinRecipes.UI/app.css" />
@@ -16,15 +16,15 @@
     <div class="app">
         <header class="top"><span class="brand">Sonkin Recipes</span></header>
         <main>
-            <div class="wrap">
-                <div class="panel narrow">
+            <Door>
+                <div class="form">
                     <h1>Connect the app</h1>
                     <p>This opens the app with the address of this server filled in. The app has to be installed on this phone first.</p>
                     <div><a class="btn pri" href="@AppLinks.Connect(Server)">Open the app</a></div>
                     <p>If nothing happens, open the app yourself and enter this address: <b>@Server</b></p>
                     <p><a href="/">Use the recipes in this browser instead</a></p>
                 </div>
-            </div>
+            </Door>
         </main>
     </div>
 </body>

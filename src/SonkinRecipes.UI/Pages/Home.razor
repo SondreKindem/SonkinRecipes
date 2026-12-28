@@ -2,61 +2,56 @@
 @inject RecipeApi Api
 
 <PageTitle>Recipes</PageTitle>
-<div class="wrap">
-    <div class="row between">
-        <h1>Recipes</h1>
-        <SearchBox Value="@_search" ValueChanged="Search" />
-    </div>
-    <ErrorNote Message="@_error" />
-    @if (_waiting > 0)
+<h1 class="unseen">Recipes</h1>
+<div class="finder">
+    @if (_filters.Count > 0)
     {
-        <p class="note"><a href="import">@(_waiting == 1 ? "One imported recipe is" : $"{_waiting} imported recipes are") waiting to be checked</a></p>
-    }
-    @if (_recipes is not null)
-    {
-        @if (_filters.Count > 0)
-        {
-            <div class="row chips">
-                <button type="button" class="chip" aria-pressed="@Pressed(_filter is null)" @onclick="() => _filter = null">All</button>
-                @foreach (var filter in _filters)
-                {
-                    <button type="button" class="chip" aria-pressed="@Pressed(filter == _filter)" @onclick="() => _filter = filter">@filter.Label</button>
-                }
-            </div>
-        }
-        <div class="grid">
-            @foreach (var recipe in Shown)
+        <div class="chips">
+            <button type="button" class="chip" aria-pressed="@Pressed(_filter is null)" @onclick="() => _filter = null">All</button>
+            @foreach (var filter in _filters)
             {
-                <a @key="recipe.Id" class="card" href="recipes/@recipe.Id">
-                    @if (recipe.CoverId is { } cover)
-                    {
-                        <img class="pic" src="@Api.ImageUrl(recipe.Id, cover)" alt="" loading="lazy" />
-                    }
-                    else
-                    {
-                        <span class="pic words"><span>@(recipe.Snippet ?? recipe.Title)</span></span>
-                    }
-                    <span><b>@recipe.Title</b><span class="sm">@Words.Details(recipe)</span></span>
-                </a>
+                <button type="button" class="chip" aria-pressed="@Pressed(filter == _filter)" @onclick="() => _filter = filter">@filter.Label</button>
             }
         </div>
-        @if (!Shown.Any())
+    }
+    <SearchBox Value="@_search" ValueChanged="Search" />
+</div>
+@if (_error is not null)
+{
+    <div class="wrap"><ErrorNote Message="@_error" /></div>
+}
+@if (_waiting > 0)
+{
+    <a class="band" href="import"><span>@(_waiting == 1 ? "One imported recipe is" : $"{_waiting} imported recipes are") waiting to be checked</span><Icon Name="right" /></a>
+}
+@if (_recipes is not null)
+{
+    <div class="grid">
+        @foreach (var recipe in Shown)
         {
-            @if (_search == "" && _filter is null)
-            {
-                <div class="empty">
-                    <h2>No recipes yet</h2>
-                    <p>A title is enough to save one. You can fill in the rest later.</p>
-                    <div><a class="btn pri" href="import">Add your first recipe</a></div>
-                </div>
-            }
-            else
-            {
-                <p>No recipes match. Try another word, or <button type="button" class="txt" @onclick="ShowAll">show all recipes</button>.</p>
-            }
+            <a @key="recipe.Id" class="card @Looks.Color(recipe.Color)" href="recipes/@recipe.Id">
+                <Plate Recipe="recipe" />
+                <span><b>@recipe.Title</b><span class="sm">@Words.Details(recipe)</span></span>
+            </a>
+        }
+    </div>
+    @if (!Shown.Any())
+    {
+        @if (_search == "" && _filter is null)
+        {
+            <div class="empty on butter">
+                <Plate Drawing="other" />
+                <h2>No recipes yet</h2>
+                <p>A title is enough to save one. You can fill in the rest later.</p>
+                <a class="btn pri" href="import">Add your first recipe</a>
+            </div>
+        }
+        else
+        {
+            <div class="wrap"><p>No recipes match. Try another word, or <button type="button" class="txt" @onclick="ShowAll">show all recipes</button>.</p></div>
         }
     }
-</div>
+}
 
 @code {
     const int MaxTagFilters = 12;
