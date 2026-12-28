@@ -1,0 +1,100 @@
+@inject RecipeApi Api
+
+@* The tags of a recipe. Any words can be a tag, and the ones in use are offered so that they are spelled the same way. *@
+<div class="field">
+    <label for="tags">Tags</label>
+    @if (Draft.Tags.Count > 0)
+    {
+        <div class="row tags">
+            @foreach (var tag in Draft.Tags)
+            {
+                <button @key="tag" type="button" class="tag" aria-label="@($"Remove the tag {tag}")" @onclick="() => Remove(tag)">@tag<Icon Name="close" Size="14" /></button>
+            }
+        </div>
+    }
+    @* It belongs to no form, so that Enter adds the tag and does not save the recipe. *@
+    <input id="tags" type="text" form="" autocomplete="off" enterkeyhint="enter" placeholder="Any words, such as chicken or slow cooker" aria-describedby="tags-help"
+           value="@Draft.TagText" @oninput="Typed" @onkeydown="Pressed" />
+    <span class="unseen" id="tags-help">Press Enter or type a comma to add a tag.</span>
+    @if (_known is { } known)
+    {
+        var fitting = Draft.TagText.Trim() != "" ? [] : Fitting(known).Where(t => !TagList.Contains(Draft.Tags, t) && !TagGuess.IsSaid(t, Draft.Tags)).Take(MaxFitting).ToList();
+        var others = TagList.Suggest(Draft.TagText, known, [.. Draft.Tags, .. fitting], fitting.Count > 0 ? MaxOthers : 8);
+        @if (fitting.Count > 0)
+        {
+            <span class="hint" id="tags-fitting">Seems to fit this recipe</span>
+            @Offer(fitting, "tags-fitting")
+        }
+        @if (others.Count > 0)
+        {
+            <span class="@(fitting.Count > 0 ? "hint" : "unseen")" id="tags-others">Other tags</span>
+            @Offer(others, "tags-others")
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public required RecipeDraft Draft { get; set; }
+
+    /// <summary>Raised for changes made with buttons. Typing already raises an input event on the page.</summary>
+    [Parameter] public EventCallback OnChange { get; set; }
+
+    const int MaxFitting = 8, MaxOthers = 5;
+
+    // Nothing is offered before the tags in use are here, so that the buttons do not move under a finger.
+    List<string>? _known;
+    RecipeWords? _read;
+    List<string> _fitting = [];
+
+    RenderFragment Offer(List<string> tags, string label) =>
+        @<div class="row tags" role="group" aria-labelledby="@label">
+            @foreach (var tag in tags)
+            {
+                <button @key="tag" type="button" class="tag new" @onmousedown:preventDefault @onclick="() => Add(tag)"><Icon Name="plus" Size="14" /><span class="unseen">Add the tag</span> @tag</button>
+            }
+        </div>;
+
+    /// <summary>Reads the recipe again only when its words have changed, since this runs for every letter typed on the page.</summary>
+    List<string> Fitting(List<string> known)
+    {
+        if (Draft.Words is var words && words != _read) (_read, _fitting) = (words, TagList.Fitting(words, known));
+        return _fitting;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _known = TagList.Count(await Api.List()).Select(t => t.Name).ToList();
+        }
+        catch (ApiException)
+        {
+            // Tags can be typed without any help.
+            _known = [];
+        }
+    }
+
+    void Typed(ChangeEventArgs e)
+    {
+        Draft.TagText = e.Value?.ToString() ?? "";
+        if (Draft.TagText.Contains(',')) Draft.AddTypedTags(_known);
+    }
+
+    void Pressed(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") Draft.AddTypedTags(_known);
+    }
+
+    Task Add(string tag)
+    {
+        Draft.TagText = tag;
+        Draft.AddTypedTags(_known);
+        return OnChange.InvokeAsync();
+    }
+
+    Task Remove(string tag)
+    {
+        Draft.Tags.Remove(tag);
+        return OnChange.InvokeAsync();
+    }
+}

@@ -10,6 +10,7 @@ public static class ServiceRegistration
         services.AddScoped(server);
         services.AddScoped<RecipeApi>();
         services.AddScoped<SessionState>();
+        services.AddScoped<RecipeFilter>();
         return services;
     }
 }
