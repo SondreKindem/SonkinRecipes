@@ -246,8 +246,8 @@ const steps = {
       shoot('install');
       await until('the button that installs', () => tap('(?:Update|UPDATE|Install|INSTALL)'));
       await until('the new version', () => installed() !== before);
-      // Android closes an app that it updates.
-      sh(`am start -W -n ${activity}`);
+      // Android closes an app that it updates, and cannot start it until it is done. This button only comes then.
+      await until('the button that opens the app again', () => tap('(?:Open|OPEN)'));
       await sees(inApp, 'Fiskesuppe', 120);
     } finally {
       github.close();
