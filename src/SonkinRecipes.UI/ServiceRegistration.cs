@@ -11,6 +11,7 @@ public static class ServiceRegistration
         services.AddScoped<RecipeApi>();
         services.AddScoped<SessionState>();
         services.AddScoped<RecipeFilter>();
+        services.AddScoped<WeekChoice>();
         return services;
     }
 }

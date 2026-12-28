@@ -105,3 +105,12 @@ public sealed record MenuSummary(string Id, string Title, List<string> Dishes, L
 {
     public const int MaxRecipes = 3;
 }
+
+/// <summary>Who a person plans weeks with.</summary>
+/// <param name="People">Everyone else on the server.</param>
+/// <param name="Owners">Those of them who have added this person to their own weeks.</param>
+public sealed record WeekSharing(List<WeekPerson> People, List<WeekPerson> Owners);
+
+/// <param name="Added">Whether they can see and change this person's weeks.</param>
+/// <param name="HasPassword">Tells two accounts with the same name apart, since only the first admin has a password.</param>
+public sealed record WeekPerson(string Id, string Name, bool Added, bool HasPassword);

@@ -15,7 +15,7 @@ partial class AppDbModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227231645_Planning";
+    public override string LastMigrationId => "20261228215204_PersonalWeeks";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -174,6 +174,9 @@ partial class AppDbModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("SonkinRecipes.Server.Data.WeekRow", b =>
             {
+                b.Property<string>("OwnerId")
+                    .HasColumnType("TEXT");
+
                 b.Property<string>("Id")
                     .HasColumnType("TEXT");
 
@@ -181,9 +184,24 @@ partial class AppDbModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("TEXT");
 
-                b.HasKey("Id");
+                b.HasKey("OwnerId", "Id");
 
                 b.ToTable("Weeks");
+            });
+
+        modelBuilder.Entity("SonkinRecipes.Server.Data.WeekShareRow", b =>
+            {
+                b.Property<string>("OwnerId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("MemberId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("OwnerId", "MemberId");
+
+                b.HasIndex("MemberId");
+
+                b.ToTable("WeekShares");
             });
 
         modelBuilder.Entity("SonkinRecipes.Server.Data.PhoneRow", b =>
@@ -191,6 +209,30 @@ partial class AppDbModelSnapshot : ModelSnapshot
                 b.HasOne("SonkinRecipes.Server.Data.UserRow", null)
                     .WithMany()
                     .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("SonkinRecipes.Server.Data.WeekRow", b =>
+            {
+                b.HasOne("SonkinRecipes.Server.Data.UserRow", null)
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("SonkinRecipes.Server.Data.WeekShareRow", b =>
+            {
+                b.HasOne("SonkinRecipes.Server.Data.UserRow", null)
+                    .WithMany()
+                    .HasForeignKey("MemberId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("SonkinRecipes.Server.Data.UserRow", null)
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

@@ -7,6 +7,7 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<RecipeRow> Recipes => Set<RecipeRow>();
     public DbSet<MenuRow> Menus => Set<MenuRow>();
     public DbSet<WeekRow> Weeks => Set<WeekRow>();
+    public DbSet<WeekShareRow> WeekShares => Set<WeekShareRow>();
     public DbSet<ImportRow> Imports => Set<ImportRow>();
     public DbSet<UserRow> Users => Set<UserRow>();
     public DbSet<PhoneRow> Phones => Set<PhoneRow>();
@@ -29,6 +30,17 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         {
             e.HasIndex(p => p.TokenHash).IsUnique();
             e.HasOne<UserRow>().WithMany().HasForeignKey(p => p.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        model.Entity<WeekRow>(e =>
+        {
+            e.HasKey(w => new { w.OwnerId, w.Id });
+            e.HasOne<UserRow>().WithMany().HasForeignKey(w => w.OwnerId).OnDelete(DeleteBehavior.Cascade);
+        });
+        model.Entity<WeekShareRow>(e =>
+        {
+            e.HasKey(s => new { s.OwnerId, s.MemberId });
+            e.HasOne<UserRow>().WithMany().HasForeignKey(s => s.OwnerId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<UserRow>().WithMany().HasForeignKey(s => s.MemberId).OnDelete(DeleteBehavior.Cascade);
         });
         model.Entity<SettingRow>().HasKey(s => s.Key);
     }
@@ -55,11 +67,19 @@ public sealed class MenuRow
     public required string Json { get; set; }
 }
 
-/// <summary>A planned week, stored whole as JSON. Its id holds the date of its first day, so a week can only be there once.</summary>
+/// <summary>A week that one person has planned, stored whole as JSON. Its id holds the date of its first day, so each person can only have a week once.</summary>
 public sealed class WeekRow
 {
+    public required string OwnerId { get; set; }
     public required string Id { get; set; }
     public required string Json { get; set; }
+}
+
+/// <summary>Someone who can see and change all the weeks of another person.</summary>
+public sealed class WeekShareRow
+{
+    public required string OwnerId { get; set; }
+    public required string MemberId { get; set; }
 }
 
 /// <summary>An import that nobody has saved as a recipe yet, stored whole as JSON like recipes are.</summary>
