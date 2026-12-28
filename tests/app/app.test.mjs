@@ -201,6 +201,8 @@ const steps = {
       <template><h1>Karri</h1><h2>Ingredients</h2><ul><li>1 kg potatoes</li><li>2 carrots</li></ul><h2>Method</h2><ol><li>Kok karrien.</li></ol></template>`)).listen(8090);
     try {
       await inApp(`document.querySelector('a.add').click()`);
+      // The screen before this one also has a field for a link.
+      await sees(inApp, 'Link to the recipe');
       await fill(inApp, 'input[inputmode=url]', `http://${SITE}/karri`);
       await press(inApp, 'Get recipe');
       await press(inApp, 'Open the page');
