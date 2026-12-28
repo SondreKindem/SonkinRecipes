@@ -101,6 +101,34 @@ public class WebRecipeTests
         Assert.Contains("Kan fryses.", recipe.Description);
     }
 
+    /// <summary>A blog the way a browser copies it: no embedded data, and the ingredients are talked through before the recipe.</summary>
+    public const string Blog = """
+        <html><body><h1>Chicken Curry</h1><p>We love this one.</p>
+        <h2>Ingredients</h2><ul><li>Potatoes: red ones hold together.</li><li>Carrots</li><li>Curry bricks: any brand.</li></ul>
+        <h2>How to make chicken curry</h2><ol><li>Chop.</li><li>Cook for 3 hours.</li></ol>
+        <div class="card"><h2>Chicken Curry</h2><div><span>Servings: </span><span>6</span></div>
+        <div><span>Prep Time </span><span>10 <span>minutes</span></span></div><div><span>Cook Time </span><span>4 hours</span></div><div><span>Total Time </span><span>4 hours 10 minutes</span></div>
+        <h3>Ingredients</h3><ul><li><span>▢ </span><span>1</span> <span>lb</span> <span>red potatoes</span></li><li><span>▢ </span>2-3 carrots</li><li><span>▢ </span>1/2 cup broth</li></ul>
+        <h3>Instructions</h3><ol><li>Put everything in the pot.</li><li>Cook on low for 4 hours.</li></ol></div>
+        <h2>Comments</h2><ol><li>Lovely!</li><li>Too salty.</li></ol></body></html>
+        """;
+
+    [Fact]
+    public void The_list_with_amounts_wins_over_one_that_is_only_talked_about()
+    {
+        var recipe = Read(Blog).Recipe;
+        Assert.Equal("Chicken Curry", recipe.Title);
+        Assert.Equal(["1 lb red potatoes", "2-3 carrots", "1/2 cup broth"], Lines(recipe));
+        Assert.Equal((1m, "lb"), (recipe.Ingredients![0].Items[0].Amount, recipe.Ingredients[0].Items[0].Unit));
+        Assert.Equal(["Put everything in the pot.", "Cook on low for 4 hours."], Steps(recipe));
+        Assert.Equal((6m, 10m, 240m, 250m), (recipe.Servings, recipe.PrepMinutes, recipe.CookMinutes, recipe.TotalMinutes));
+    }
+
+    [Fact]
+    public void A_copied_part_of_a_page_is_named_after_its_first_heading() => Assert.Equal("Soup", Read("""
+        <html><body><h2>Soup</h2><h3>Ingredients</h3><ul><li>1 l water</li><li>2 carrots</li></ul><h3>Method</h3><ol><li>Boil.</li></ol></body></html>
+        """).Recipe.Title);
+
     [Fact]
     public void A_page_without_a_list_is_kept_as_text()
     {

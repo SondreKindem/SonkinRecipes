@@ -99,14 +99,15 @@ else
                 <h1>The recipe could not be read</h1>
                 <div class="form" role="alert">
                     <p class="lead">@failed.Error</p>
-                    @if (failed.Kind == SourceKinds.Website)
+                    @if (failed is { Kind: SourceKinds.Website, Recipe.Source.Url: { } blocked } && RecipeRules.IsWebAddress(blocked))
                     {
-                        <p>You can still bring the recipe in another way.</p>
+                        <p>If you can see the recipe yourself, <a href="@blocked" target="_blank" rel="noopener noreferrer">open the page</a>, select all of it, copy it, and paste it here.</p>
+                        <label>The copied page<textarea rows="4" @ref="_copied" @bind="_copiedText"></textarea></label>
                     }
                     <div class="row">
                         @if (failed.Kind == SourceKinds.Website)
                         {
-                            <button type="button" class="btn pri" @onclick="@(() => StartOver("text"))">Paste the text</button>
+                            <button type="button" class="btn pri" disabled="@_busy" @onclick="SendCopied">Read what I pasted</button>
                             <button type="button" class="btn" @onclick="@(() => StartOver("picture"))">Use a screenshot</button>
                         }
                         <button type="button" class="btn" disabled="@_busy" @onclick="Retry">Try again</button>
@@ -142,6 +143,8 @@ else
     PictureField? _picture;
     Recipe? _saved;
     string? _error;
+    ElementReference _copied;
+    string _copiedText = "";
     bool _changed, _busy, _missing, _slow, _showOriginal;
 
     List<RecipeImage> Originals => _import?.Recipe.Images?.Where(i => i.Role == ImageRoles.Original).ToList() ?? [];
@@ -245,16 +248,51 @@ else
         await StartOver("");
     }
 
-    async Task Retry()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        _busy = true;
+        if (_import is not { State: ImportStates.Failed, Kind: SourceKinds.Website }) return;
         try
         {
-            _import = await Api.RetryImport(Id);
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SonkinRecipes.UI/copied.js");
+            await module.InvokeVoidAsync("keepPage", _copied);
+        }
+        catch (JSException)
+        {
+            // The text alone can also be read.
+        }
+    }
+
+    Task Retry() => ReadAgain(() => Api.RetryImport(Id));
+
+    Task SendCopied() => ReadAgain(async () =>
+    {
+        string? html = null;
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SonkinRecipes.UI/copied.js");
+            html = await module.InvokeAsync<string?>("pageIn", _copied);
+        }
+        catch (JSException)
+        {
+        }
+        var sent = await Api.ImportCopiedPage(Id, new(html, _copiedText));
+        _copiedText = "";
+        return sent;
+    });
+
+    async Task ReadAgain(Func<Task<ImportDraft>> start)
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            _import = await start();
         }
         catch (ApiException e)
         {
             _error = e.Message;
+            _busy = false;
+            return;
         }
         _busy = false;
         await Follow();

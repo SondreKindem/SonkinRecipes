@@ -37,7 +37,7 @@ The recipes are in `/var/lib/sonkin-recipes`, and the [settings](#settings-for-t
 
 **Add recipe** takes a link, pictures of one recipe, or pasted text. What was read opens as a draft, so you can check it before saving. Pictures can be cropped first, which keeps the rest of the page out. Lines from a picture are shown beside that part of the picture, and amounts that were hard to read are marked. The original is kept with the recipe.
 
-The server opens links itself and only connects to addresses on the public internet. Some websites block this. A screenshot or the copied text works for those.
+The server opens links itself and only connects to addresses on the public internet. Some websites block this. For those, open the page yourself, copy all of it, and paste it where the app says that the page could not be read. A screenshot also works.
 
 An admin chooses in **Settings** how pictures are read:
 

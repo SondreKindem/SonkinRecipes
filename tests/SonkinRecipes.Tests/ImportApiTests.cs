@@ -133,6 +133,35 @@ public sealed class ImportApiTests : IDisposable
     }
 
     [Fact]
+    public async Task A_page_that_refuses_can_be_copied_by_a_person()
+    {
+        var browser = await Admin();
+        _web.Answer = _ => new(HttpStatusCode.Forbidden);
+        var draft = await Finish(browser, await browser.PostAsJsonAsync("/api/imports/link", new LinkImport("https://food.example/curry")));
+        async Task<ImportDraft> Paste(string? html, string? text) =>
+            await Finish(browser, await browser.PostAsJsonAsync($"/api/imports/{draft.Id}/page", new CopiedPage(html, text), RecipeJson.Options));
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsJsonAsync($"/api/imports/{draft.Id}/page", new CopiedPage(" ", null))).StatusCode);
+
+        var empty = await Paste("<p>Hello</p>", "Hello");
+        Assert.Equal((ImportStates.Failed, null), (empty.State, empty.Page));
+        Assert.Contains("no recipe in what you pasted", empty.Error);
+
+        var read = await Paste(WebRecipeTests.Blog, "The words");
+        Assert.Equal((ImportStates.Ready, null, "Chicken Curry"), (read.State, read.Page, read.Recipe.Title));
+        Assert.Equal((SourceKinds.Website, "https://food.example/curry"), (read.Recipe.Source!.Kind, read.Recipe.Source.Url));
+        Assert.Equal(3, read.Recipe.Ingredients!.Single().Items.Count);
+        // It is ready now, so there is nothing left to hand in.
+        Assert.Equal(HttpStatusCode.NotFound, (await browser.PostAsJsonAsync($"/api/imports/{draft.Id}/page", new CopiedPage("<p>x</p>", null))).StatusCode);
+
+        // Some clipboards only have the words.
+        draft = await Finish(browser, await browser.PostAsJsonAsync("/api/imports/link", new LinkImport("https://food.example/soup")));
+        var words = await Paste(null, "Soup\n\nIngredients\n1 l water\n2 carrots\n\nMethod\nBoil everything.");
+        Assert.Equal((ImportStates.Ready, "https://food.example/soup"), (words.State, words.Recipe.Source!.Url));
+        Assert.Equal(2, words.Recipe.Ingredients!.Single().Items.Count);
+    }
+
+    [Fact]
     public async Task Addresses_inside_the_network_are_not_opened()
     {
         var browser = await _server.Admin();
