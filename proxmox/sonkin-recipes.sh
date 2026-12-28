@@ -5,6 +5,8 @@
 #
 # Every setting below can be set beforehand, for example: export var_ram=2048
 set -Eeuo pipefail
+# The language of your own computer can come along over SSH, and Proxmox's tools complain when they do not have it.
+export LC_ALL=C.UTF-8
 
 repo=SondreKindem/SonkinRecipes
 
@@ -156,7 +158,7 @@ SETTINGS
     systemctl daemon-reload; systemctl restart container-getty@1' ||
     say "The console in Proxmox will ask for a password. Use 'pct enter $ctid' instead."
 
-  pct exec "$ctid" -- env LC_ALL=C.UTF-8 bash -c "$installer" install "$tag" </dev/null ||
+  pct exec "$ctid" -- bash -c "$installer" install "$tag" </dev/null ||
     fail "Sonkin Recipes could not be installed."
 
   ip=$(pct exec "$ctid" -- hostname -I </dev/null | awk '{ print $1 }')

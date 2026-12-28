@@ -23,6 +23,8 @@ public sealed class PictureReader(string models) : IPictureReader
     {
         using var settings = RapidOcr.GetDefaultSessionOptions();
         settings.EnableCpuMemArena = false;
+        // Otherwise it ties its threads to processors that a container may not be allowed to use, and logs an error for each.
+        settings.IntraOpNumThreads = Environment.ProcessorCount;
         using var ocr = new RapidOcr();
         ocr.InitModels(RapidOcrModelSet.PPOCRv6Tiny with
         {
