@@ -108,6 +108,9 @@ public static partial class WebRecipe
     {
         var heading = page.QuerySelectorAll("h1").Where(h => !PageText.IsHidden(h)).Select(PageText.OneLine).FirstOrDefault(t => t != "");
         var title = heading ?? Meta(page, "og:title") ?? Regex.Replace(page.Title ?? "", @"\s+[|–—-]\s+[^|–—-]*$", "");
+        // A copied part of a page has neither, but usually starts with the recipe's name.
+        if (title == "") title = page.QuerySelectorAll("h2, h3").Select(PageText.OneLine)
+            .FirstOrDefault(t => t != "" && !RecipeText.IngredientsHeading().IsMatch(t) && !RecipeText.StepsHeading().IsMatch(t)) ?? "";
         return title.Length <= RecipeRules.MaxTitleLength ? title : title[..RecipeRules.MaxTitleLength];
     }
 
@@ -153,6 +156,9 @@ public static partial class WebRecipe
         var first = all.FindIndex(e => IsHeadingLike(e) && RecipeText.IngredientsHeading().IsMatch(PageText.OneLine(e)));
         var second = all.FindIndex(e => IsHeadingLike(e) && RecipeText.StepsHeading().IsMatch(PageText.OneLine(e)));
         if (first < 0 && second < 0) return null;
+        var top = all.FindIndex(e => e.LocalName == "h1");
+        var foremost = first;
+        (first, second) = FullestList(all, first, second);
 
         var facts = new RecipeFacts();
         List<string> tips = [];
@@ -174,13 +180,17 @@ public static partial class WebRecipe
         // Only servings can be trusted inside the list, where "10 min" may belong to an ingredient.
         recipe.Servings = facts.Servings;
 
-        var top = all.FindIndex(e => e.LocalName == "h1");
         var start = first >= 0 && second >= 0 ? Math.Min(first, second) : Math.Max(first, second);
         var near = new RecipeFacts();
+        List<IElement> used = [];
         foreach (var e in all.Take(start).Skip(Math.Max(top, 0)).Where(e => e.Children.All(c => c.LocalName is "span" or "b" or "strong" or "time" or "svg" or "i")))
         {
+            // The "10 minutes" inside "Prep time 10 minutes" is not one more time.
+            if (used.Any(u => u.Contains(e))) continue;
+            // Steps that are talked through before the recipe have times that are not the recipe's.
+            if (first != foremost && (e.LocalName == "li" || e.Ancestors<IElement>().Any(a => a.LocalName == "li"))) continue;
             var line = PageText.OneLine(e);
-            if (line.Length <= 60) near.Take(line);
+            if (line.Length <= 60 && near.Take(line) != line) used.Add(e);
         }
         near.AddTo(recipe);
 
@@ -189,6 +199,32 @@ public static partial class WebRecipe
         RecipeRules.Normalize(recipe);
         return recipe.HasStructure() ? recipe : null;
     }
+
+    /// <summary>
+    /// Blogs often talk through the ingredients before the recipe itself, under the same heading. The list with
+    /// the most amounts is the real one, and its steps come after it.
+    /// </summary>
+    static (int First, int Second) FullestList(List<IElement> all, int first, int second)
+    {
+        List<int> lists = [], steps = [];
+        for (var i = 0; i < all.Count; i++)
+        {
+            if (!IsHeadingLike(all[i])) continue;
+            var text = PageText.OneLine(all[i]);
+            if (RecipeText.IngredientsHeading().IsMatch(text)) lists.Add(i);
+            else if (RecipeText.StepsHeading().IsMatch(text)) steps.Add(i);
+        }
+        if (lists.Count < 2) return (first, second);
+
+        // The first one wins when there is nothing between them.
+        var best = lists.MaxBy(list => Rows(Range(all, list, lists.Concat(steps).Where(i => i > list && !all[list].Contains(all[i])).DefaultIfEmpty(-1).Min()))
+            .Count(row => IngredientParser.Parse(LineOf(row)).Amount is not null));
+        if (best == first) return (first, second);
+        return (best, steps.Where(i => i > best).DefaultIfEmpty(second).First());
+    }
+
+    /// <summary>Some recipes have a box to tick in front of each line.</summary>
+    static string LineOf(IElement row) => PageText.OneLine(row).TrimStart('▢', '☐', '□', ' ');
 
     static int Level(IElement e) => e.LocalName is ['h', >= '1' and <= '6'] ? e.LocalName[1] - '0' : 7;
 
@@ -220,7 +256,7 @@ public static partial class WebRecipe
         {
             if (rows.Contains(e))
             {
-                var line = PageText.OneLine(e);
+                var line = LineOf(e);
                 if (line != "") groups[^1].Lines.Add(line);
                 inTip = false;
             }

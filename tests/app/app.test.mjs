@@ -2,11 +2,12 @@
 //   node tests/app/app.test.mjs path/to/app.apk path/to/folder-for-screenshots
 // The app must be built with -p:ForEmulator=true, so its web view can be looked into.
 import { execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const [apk, shots] = process.argv.slice(2);
-const APP = 'io.github.sondrekindem.sonkinrecipes', LOCAL = 'http://localhost:8080', SERVER = '10.0.2.2:8080';
+const APP = 'io.github.sondrekindem.sonkinrecipes', LOCAL = 'http://localhost:8080', SERVER = '10.0.2.2:8080', SITE = '10.0.2.2:8090';
 const PASSWORD = 'a long password', PICTURE = new URL('../SonkinRecipes.Tests/Pictures/page.png', import.meta.url).pathname;
 mkdirSync(shots, { recursive: true });
 
@@ -20,13 +21,13 @@ function shoot(name) {
 }
 
 /** Runs a script in a page that is open on the phone, found by the socket that Android opens for looking into it. */
-async function run(socket, script) {
+async function run(socket, script, wanted = () => true) {
   // A new port each time, because fetch keeps connections open, and they would still lead to the page before this one.
   const port = adb('forward', 'tcp:0', `localabstract:${socket}`);
   let ws;
   try {
     const pages = await (await fetch(`http://localhost:${port}/json`)).json();
-    const page = pages.find(p => p.type === 'page' && p.webSocketDebuggerUrl);
+    const page = pages.find(p => p.type === 'page' && p.webSocketDebuggerUrl && wanted(p.url));
     if (!page) throw new Error(`No page in ${socket}`);
     ws = new WebSocket(page.webSocketDebuggerUrl);
     await new Promise((done, fail) => { ws.onopen = done; ws.onerror = () => fail(new Error('No connection to the page')); });
@@ -40,7 +41,9 @@ async function run(socket, script) {
     adb('forward', '--remove', `tcp:${port}`);
   }
 }
-const inApp = script => run(`webview_devtools_remote_${sh(`pidof ${APP}`)}`, script);
+// A website that is open in the app is a page too.
+const inApp = script => run(`webview_devtools_remote_${sh(`pidof ${APP}`)}`, script, url => !url.includes(SITE));
+const inWebsite = script => run(`webview_devtools_remote_${sh(`pidof ${APP}`)}`, script, url => url.includes(SITE));
 const inBrowser = script => run('chrome_devtools_remote', script);
 
 async function until(what, check, seconds = 60) {
@@ -190,6 +193,30 @@ const steps = {
     sh('input keyevent BACK');
     await until('the app in front', () => front().includes(APP));
     await sees(inApp, 'Check the recipe');
+  },
+  async 'imports a website that only lets people in'() {
+    // The server refuses addresses at home, so this stands in for a site that refuses the server. It forbids eval, as many do.
+    const site = createServer((_, answer) => answer.writeHead(200, { 'Content-Type': 'text/html', 'Content-Security-Policy': "script-src 'unsafe-inline'" }).end(`<!DOCTYPE html>
+      <meta name="viewport" content="width=device-width"><title>Check</title><button onclick="document.body.innerHTML = document.querySelector('template').innerHTML">I am a person</button>
+      <template><h1>Karri</h1><h2>Ingredients</h2><ul><li>1 kg potatoes</li><li>2 carrots</li></ul><h2>Method</h2><ol><li>Kok karrien.</li></ol></template>`)).listen(8090);
+    try {
+      await inApp(`document.querySelector('a.add').click()`);
+      // The screen before this one also has a field for a link.
+      await sees(inApp, 'Link to the recipe');
+      await fill(inApp, 'input[inputmode=url]', `http://${SITE}/karri`);
+      await press(inApp, 'Get recipe');
+      await press(inApp, 'Open the page');
+      await press(inWebsite, 'I am a person');
+      await sees(inWebsite, 'Kok karrien.');
+      shoot('website');
+      await until('the button under the website', () => tap('Import this page'));
+      await sees(inApp, 'Check the recipe');
+      await until('the name of the recipe', () => inApp(`[...document.querySelectorAll('input')].some(i => i.value === 'Karri')`));
+      shoot('website-imported');
+    } finally {
+      site.close();
+      site.closeAllConnections();
+    }
   },
   async 'shows the phone in settings, and signs out'() {
     await inApp(`document.querySelector('a.cog').click()`);

@@ -11,7 +11,7 @@ namespace SonkinRecipes.Server.Api;
 
 public static class ImportEndpoints
 {
-    const int MaxPictures = 10, MaxTextLength = 100_000, StoredSide = 2600;
+    const int MaxPictures = 10, MaxTextLength = 100_000, MaxPageLength = 4_000_000, StoredSide = 2600;
     const int MaxSeenLength = 2 * 1024 * 1024;
     const long MaxUpload = (long)MaxPictures * ImageStore.MaxBytes;
 
@@ -22,10 +22,10 @@ public static class ImportEndpoints
         services.AddSingleton<ReadingSettingsStore>();
         services.AddSingleton<ImportStore>();
         services.AddSingleton(_ => new PageFetcher(PageFetcher.PublicOnly()));
-        services.AddSingleton(_ => new AiReader(new SocketsHttpHandler { AllowAutoRedirect = false }));
+        services.AddSingleton(_ => new AiReader(Connections.Handler(redirects: false)));
         services.AddSingleton<IPictureReader>(_ => new PictureReader(Models));
         services.AddSingleton<IModelRunner, LlamaServer>();
-        services.AddSingleton(all => ActivatorUtilities.CreateInstance<BuiltInModels>(all, new SocketsHttpHandler()));
+        services.AddSingleton(all => ActivatorUtilities.CreateInstance<BuiltInModels>(all, Connections.Handler()));
         services.AddHostedService(all => all.GetRequiredService<BuiltInModels>());
         services.AddSingleton<ImportReader>();
         services.AddSingleton<ImportRunner>();
@@ -49,8 +49,17 @@ public static class ImportEndpoints
         {
             var address = link.Url?.Trim() ?? "";
             if (!address.Contains("://")) address = $"https://{address}";
-            if (!RecipeRules.IsWebAddress(address) || !new Uri(address).Host.Contains('.')) return Problem("That does not look like a link to a web page.");
+            if (!IsPage(address)) return Problem("That does not look like a link to a web page.");
             return Started(await store.Add(SourceKinds.Website, new() { Url = address }, [], cancel), runner);
+        });
+
+        // A page that somebody has open in their browser, sent by the bookmark.
+        imports.MapPost("/page", async (CopiedPage page, ImportStore store, ImportRunner runner, CancellationToken cancel) =>
+        {
+            if (page.Url is null || !IsPage(page.Url)) return Problem("That does not look like a web page.");
+            if (Clean(page.Html) is not { } html) return Problem("The page is empty.");
+            if (html.Length > MaxPageLength) return Problem("This page is too large to import.");
+            return Started(await store.Add(SourceKinds.Website, new() { Url = page.Url }, [], cancel, page: html), runner);
         });
 
         imports.MapPost("/text", async (TextImport import, ImportStore store, ImportRunner runner, CancellationToken cancel) =>
@@ -93,6 +102,22 @@ public static class ImportEndpoints
         imports.MapPost("/{id}/retry", async (string id, ImportStore store, ImportRunner runner, CancellationToken cancel) =>
         {
             if (await store.Get(id, cancel) is not { State: ImportStates.Failed } draft) return Results.NotFound();
+            (draft.State, draft.Error) = (ImportStates.Working, null);
+            await store.Update(draft, cancel);
+            return Started(draft, runner);
+        });
+
+        // Some sites only let people in. Then a person can open the page and hand over a copy of it.
+        imports.MapPost("/{id}/page", async (string id, CopiedPage page, ImportStore store, ImportRunner runner, CancellationToken cancel) =>
+        {
+            if (await store.Get(id, cancel) is not { State: ImportStates.Failed, Kind: SourceKinds.Website } draft) return Results.NotFound();
+            var (html, text) = (Clean(page.Html), Clean(page.Text));
+            if (html is null && text is null) return Problem("Paste the page first.");
+            if (html?.Length > MaxPageLength || (html is null && text!.Length > MaxTextLength)) return Problem("This is too long for one recipe. Copy only the part with the recipe.");
+            draft.Page = html;
+            if (html is null) draft.Recipe.Source!.OriginalText = text;
+            // Somebody can have followed a link to another page before importing it.
+            if (page.Url is not null && IsPage(page.Url)) draft.Recipe.Source!.Url = page.Url;
             (draft.State, draft.Error) = (ImportStates.Working, null);
             await store.Update(draft, cancel);
             return Started(draft, runner);
@@ -224,7 +249,7 @@ public static class ImportEndpoints
 
     static ImportDraft WithoutData(ImportDraft draft)
     {
-        draft = draft with { Seen = null };
+        draft = draft with { Seen = null, Page = null };
         // Kept with the recipe, but of no use on screen.
         if (draft.Recipe.Source is { } source) source.OriginalData = null;
         return draft;
@@ -235,6 +260,8 @@ public static class ImportEndpoints
         runner.Start(draft.Id);
         return Results.Accepted($"/api/imports/{draft.Id}", WithoutData(draft));
     }
+
+    static bool IsPage(string address) => RecipeRules.IsWebAddress(address) && new Uri(address).Host.Contains('.');
 
     static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 

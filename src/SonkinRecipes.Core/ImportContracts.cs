@@ -13,6 +13,11 @@ public sealed record LinkImport(string Url);
 
 public sealed record TextImport(string Text);
 
+/// <summary>A page that somebody opened and copied themselves, because it does not let servers in.</summary>
+/// <param name="Html">Null when the clipboard only had text.</param>
+/// <param name="Url">Where it was opened, when that is known.</param>
+public sealed record CopiedPage(string? Html, string? Text = null, string? Url = null);
+
 /// <summary>An import on its way to becoming a recipe. Saving it turns it into one with the same id.</summary>
 public sealed record ImportDraft
 {
@@ -36,6 +41,9 @@ public sealed record ImportDraft
 
     /// <summary>What the device read in the pictures. Only kept until the import is ready, and never sent back.</summary>
     public List<SeenPicture>? Seen { get; set; }
+
+    /// <summary>The page as somebody copied it. Only kept while it is being read, and never sent back.</summary>
+    public string? Page { get; set; }
 }
 
 /// <param name="Doubts">How many lines need a second look.</param>

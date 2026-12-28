@@ -18,6 +18,8 @@ public sealed class ImportReader(PageFetcher pages, IPictureReader reader, AiRea
 
     public Task Read(ImportDraft draft, CancellationToken cancel) => draft.Kind switch
     {
+        // Somebody copied the page, and the clipboard only had its text.
+        SourceKinds.Website when draft.Page is null && draft.Recipe.Source?.OriginalText is not null => ReadText(draft, cancel),
         SourceKinds.Website => ReadPage(draft, cancel),
         SourceKinds.Image => ReadPictures(draft, cancel),
         _ => ReadText(draft, cancel),
@@ -26,8 +28,16 @@ public sealed class ImportReader(PageFetcher pages, IPictureReader reader, AiRea
     async Task ReadPage(ImportDraft draft, CancellationToken cancel)
     {
         var address = new Uri(draft.Recipe.Source!.Url!);
-        using var page = await pages.GetPage(address, cancel);
-        var found = WebRecipe.Read(page, address);
+        using var page = draft.Page is { } copied ? PageFetcher.Copied(copied, address) : await pages.GetPage(address, cancel);
+        WebRecipe.Result found;
+        try
+        {
+            found = WebRecipe.Read(page, address);
+        }
+        catch (ImportException) when (draft.Page is not null)
+        {
+            throw new ImportException("There was no recipe in what you pasted. Open the page, copy all of it, and paste it here.");
+        }
         var recipe = found.Recipe;
 
         if (!recipe.HasStructure())
