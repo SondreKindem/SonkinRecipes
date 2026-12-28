@@ -51,11 +51,12 @@ export function startCrop(area) {
 }
 
 // Shows a picture with a frame around all of it. The corners and sides can be dragged inwards, and the frame moved.
-export function startCut(area, bytes) {
+// Finishes when the picture has its size, since everything below it moves then.
+export async function startCut(area, bytes) {
   const image = area.querySelector('img'), frame = area.querySelector('span');
   const address = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }));
   // The picture stays in memory for cutting, so the address is only needed once.
-  image.onload = () => URL.revokeObjectURL(address);
+  const opened = new Promise(done => image.onload = image.onerror = () => { URL.revokeObjectURL(address); done(); });
   image.src = address;
   let box = { left: 0, top: 0, right: 1, bottom: 1 }, drag = null;
   const show = next => {
@@ -95,12 +96,15 @@ export function startCut(area, bytes) {
     }
   };
   area.onpointerup = area.onpointercancel = () => drag = null;
+  await opened;
 }
 
 // The part inside the frame, or null when the picture can be used as it is.
 export async function cut(area, longestSide) {
   const image = area.querySelector('img'), part = area.chosen;
   await image.decode();
+  // Cutting holds up the screen, so what the page says about it has to be drawn first.
+  await new Promise(done => setTimeout(done, 50));
   const whole = part.width > .995 && part.height > .995;
   return whole && Math.max(image.naturalWidth, image.naturalHeight) <= longestSide ? null : crop(area, longestSide);
 }

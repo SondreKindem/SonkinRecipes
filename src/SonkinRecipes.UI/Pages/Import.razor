@@ -12,11 +12,7 @@
         <h1>Add a recipe</h1>
         @if (_cutting is not null)
         {
-            <PictureCutter Pictures="_cutting" LongestSide="LongestSide" Busy="@_busy" OnDone="SendCut" OnCancel="StopCutting" />
-            @if (_busy)
-            {
-                <p role="status">@(_reading ? "Reading…" : "Sending…")</p>
-            }
+            <PictureCutter Pictures="_cutting" LongestSide="LongestSide" Busy="@(!_busy ? null : _reading ? "Reading…" : "Sending…")" OnDone="SendCut" OnCancel="StopCutting" />
             @if (_mode is not null)
             {
                 <p>@Privacy</p>
