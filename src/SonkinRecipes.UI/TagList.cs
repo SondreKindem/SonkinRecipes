@@ -37,18 +37,25 @@ public static class TagList
     public static bool Contains(IEnumerable<string> tags, string tag) => tags.Contains(tag, Same);
 
     /// <summary>
-    /// Tags to offer for a recipe. With something typed, those with a word that starts with it.
-    /// Otherwise those the recipe itself mentions come first, then the ones used most.
+    /// Tags that the recipe itself speaks for, so that they only have to be accepted: what can be read from its words,
+    /// and the household's own tags that it mentions.
     /// </summary>
     /// <param name="known">The tags already in use, the most used first.</param>
-    public static List<string> Suggest(string typed, IEnumerable<string> known, IEnumerable<string> chosen, string recipeText, int max = 8)
+    public static List<string> Fitting(RecipeWords recipe, IReadOnlyCollection<string> known) => TagGuess.Read(recipe, known)
+        .Concat(known.Where(t => !TagGuess.Knows(t) && HasWordStart(string.Join('\n', recipe.Title, recipe.About, recipe.Ingredients, recipe.Steps), t)))
+        .Distinct(Same)
+        .ToList();
+
+    /// <summary>Tags to offer while typing or for choosing. With something typed, those with a word that starts with it.</summary>
+    /// <param name="known">The tags already in use, the most used first.</param>
+    public static List<string> Suggest(string typed, IEnumerable<string> known, IEnumerable<string> chosen, int max = 8)
     {
         typed = typed.Trim();
         return known.Concat(Ideas)
             .Distinct(Same)
             .Except(chosen, Same)
             .Where(t => typed == "" || HasWordStart(t, typed))
-            .OrderByDescending(t => typed != "" ? t.StartsWith(typed, StringComparison.CurrentCultureIgnoreCase) : HasWordStart(recipeText, t))
+            .OrderByDescending(t => typed != "" && t.StartsWith(typed, StringComparison.CurrentCultureIgnoreCase))
             .Take(max)
             .ToList();
     }

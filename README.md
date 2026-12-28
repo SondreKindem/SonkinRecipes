@@ -57,7 +57,9 @@ For Ollama, the address looks like `http://192.168.1.20:11434/v1`. Give the mode
 
 ## Find recipes with tags
 
-A tag can be any words, such as "chicken", "slow cooker" or "Italian". Add them when you edit a recipe or check an import. The tags you already use are suggested while you type, but you never have to pick from a list. Websites often bring some along.
+A tag can be any words, such as "chicken", "slow cooker" or "Italian". Add them when you edit a recipe or check an import. The tags you already use are suggested while you type, but you never have to pick from a list.
+
+Websites often bring some tags along. More are suggested from the words of the recipe, in Norwegian and English: the meat, the equipment and the country. "Kyllingfilet" suggests "Chicken", or "Kylling" if that is the tag you use. Press the ones that fit and leave the rest. Some guesses will be wrong, so none are added on their own.
 
 Choose several tags above the recipes to see only the ones that have all of them. **More tags** shows every tag. Press a tag on a recipe to find others like it. The search box looks in tags too, also when you plan a week.
 

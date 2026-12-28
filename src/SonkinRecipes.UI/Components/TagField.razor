@@ -16,14 +16,20 @@
     <input id="tags" type="text" form="" autocomplete="off" enterkeyhint="enter" placeholder="Any words, such as chicken or slow cooker" aria-describedby="tags-help"
            value="@Draft.TagText" @oninput="Typed" @onkeydown="Pressed" />
     <span class="unseen" id="tags-help">Press Enter or type a comma to add a tag.</span>
-    @if (Suggestions is { Count: > 0 } suggestions)
+    @if (_known is { } known)
     {
-        <div class="row tags" role="group" aria-label="Suggested tags">
-            @foreach (var tag in suggestions)
-            {
-                <button @key="tag" type="button" class="tag new" @onmousedown:preventDefault @onclick="() => Add(tag)"><Icon Name="plus" Size="14" /><span class="unseen">Add the tag</span> @tag</button>
-            }
-        </div>
+        var fitting = Draft.TagText.Trim() != "" ? [] : Fitting(known).Where(t => !TagList.Contains(Draft.Tags, t) && !TagGuess.IsSaid(t, Draft.Tags)).Take(MaxFitting).ToList();
+        var others = TagList.Suggest(Draft.TagText, known, [.. Draft.Tags, .. fitting], fitting.Count > 0 ? MaxOthers : 8);
+        @if (fitting.Count > 0)
+        {
+            <span class="hint" id="tags-fitting">Seems to fit this recipe</span>
+            @Offer(fitting, "tags-fitting")
+        }
+        @if (others.Count > 0)
+        {
+            <span class="@(fitting.Count > 0 ? "hint" : "unseen")" id="tags-others">Other tags</span>
+            @Offer(others, "tags-others")
+        }
     }
 </div>
 
@@ -33,10 +39,27 @@
     /// <summary>Raised for changes made with buttons. Typing already raises an input event on the page.</summary>
     [Parameter] public EventCallback OnChange { get; set; }
 
-    List<string>? _known;
+    const int MaxFitting = 8, MaxOthers = 5;
 
     // Nothing is offered before the tags in use are here, so that the buttons do not move under a finger.
-    List<string>? Suggestions => _known is null ? null : TagList.Suggest(Draft.TagText, _known, Draft.Tags, Draft.AllText);
+    List<string>? _known;
+    RecipeWords? _read;
+    List<string> _fitting = [];
+
+    RenderFragment Offer(List<string> tags, string label) =>
+        @<div class="row tags" role="group" aria-labelledby="@label">
+            @foreach (var tag in tags)
+            {
+                <button @key="tag" type="button" class="tag new" @onmousedown:preventDefault @onclick="() => Add(tag)"><Icon Name="plus" Size="14" /><span class="unseen">Add the tag</span> @tag</button>
+            }
+        </div>;
+
+    /// <summary>Reads the recipe again only when its words have changed, since this runs for every letter typed on the page.</summary>
+    List<string> Fitting(List<string> known)
+    {
+        if (Draft.Words is var words && words != _read) (_read, _fitting) = (words, TagList.Fitting(words, known));
+        return _fitting;
+    }
 
     protected override async Task OnInitializedAsync()
     {

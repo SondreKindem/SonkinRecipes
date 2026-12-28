@@ -103,9 +103,9 @@ public sealed class RecipeDraft
     }
 
     /// <summary>The words that say what the recipe is and how it is made.</summary>
-    public string AllText => string.Join('\n', new[] { Title, Description }
-        .Concat(DescriptionOnly ? [] : Ingredients.SelectMany(g => g.Items).Select(i => i.Name))
-        .Concat(DescriptionOnly ? [] : Steps.SelectMany(g => g.Items).Select(s => s.Text)));
+    public RecipeWords Words => DescriptionOnly ? new(Title, Description) : new(Title, Description,
+        string.Join('\n', Ingredients.SelectMany(g => g.Items).Select(i => i.Name)),
+        string.Join('\n', Steps.SelectMany(g => g.Items).Select(s => s.Text)));
 
     /// <summary>Builds the recipe to save, or says what needs fixing first.</summary>
     public (Recipe Recipe, List<string> Errors) Build()

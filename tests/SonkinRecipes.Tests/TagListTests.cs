@@ -25,20 +25,25 @@ public class TagListTests
     }
 
     [Fact]
-    public void Tags_the_recipe_mentions_are_offered_before_the_most_used()
+    public void The_households_own_tags_are_offered_when_the_recipe_mentions_them()
     {
-        var offered = TagList.Suggest("", ["Middag", "Italiensk", "Kylling"], ["Italiensk"], "Gryte\n600 g kyllingfilet");
-        Assert.Equal(["Kylling", "Middag"], offered.Take(2));
+        var fitting = TagList.Fitting(new("Gryte til påske", Ingredients: "kyllingfilet"), ["Middag", "Kylling", "Påske"]);
+        Assert.Equal(["Kylling", "Påske"], fitting);
+    }
+
+    [Fact]
+    public void Without_anything_typed_the_most_used_tags_are_offered()
+    {
+        var offered = TagList.Suggest("", ["Middag", "Italiensk", "Kylling"], ["Italiensk"]);
+        Assert.Equal(["Middag", "Kylling"], offered.Take(2));
         Assert.DoesNotContain("Italiensk", offered);
-        // "Game" is not mentioned by a word that only has it inside.
-        Assert.NotEqual("Game", TagList.Suggest("", [], [], "An endgame snack")[0]);
     }
 
     [Fact]
     public void Typing_finds_tags_by_the_start_of_any_word_in_them()
     {
-        Assert.Equal(["Cookies", "Slow cooker", "Pressure cooker"], TagList.Suggest("cook", ["Cookies"], [], ""));
-        Assert.Empty(TagList.Suggest("Something of our own", [], [], ""));
+        Assert.Equal(["Cookies", "Slow cooker", "Pressure cooker"], TagList.Suggest("cook", ["Cookies"], []));
+        Assert.Empty(TagList.Suggest("Something of our own", [], []));
     }
 
     [Fact]
