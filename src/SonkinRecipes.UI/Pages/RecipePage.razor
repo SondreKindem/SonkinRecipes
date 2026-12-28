@@ -58,7 +58,7 @@ else
                         </span>
                     }
                     <button type="button" class="btn pri" @onclick="() => _planning = true">Add to week</button>
-                    <button type="button" class="round" aria-label="Edit, delete and more" @onclick="() => _more = true"><Icon Name="more" Size="24" /></button>
+                    <button type="button" class="round" aria-label="Edit, delete and more" @ref="_moreButton" @onclick="() => _more = true"><Icon Name="more" Size="24" /></button>
                 </div>
                 <ErrorNote Message="@_error" />
             </div>
@@ -167,7 +167,7 @@ else
 }
 @if (_more)
 {
-    <Dialog Title="@(_confirmDelete ? "Delete it?" : "Change it")" OnClose="CloseMore">
+    <Dialog Title="@(_confirmDelete ? "Delete it?" : "Change it")" Beside="_moreButton" OnClose="CloseMore">
         @if (_confirmDelete)
         {
             <p>“@_recipe!.Title” disappears for everyone.</p>
@@ -209,6 +209,7 @@ else
     decimal _servings;
     string? _error;
     bool _missing, _confirmDelete, _busy, _planning, _more;
+    ElementReference _moreButton;
 
     bool CanScale => _recipe?.Ingredients?.SelectMany(g => g.Items).Any(i => i.Amount is not null) == true;
 
