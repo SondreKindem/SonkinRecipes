@@ -1,17 +1,25 @@
-// Lets people paste a screenshot straight into the file field on the page.
-export function acceptPaste(area) {
+// Lets people paste a screenshot, or drop pictures anywhere on the page, instead of using the file field.
+export function acceptPictures(area) {
   const input = area.querySelector('input[type=file]');
-  const paste = event => {
-    if (!area.isConnected) return document.removeEventListener('paste', paste);
-    const files = [...event.clipboardData.files].filter(f => f.type.startsWith('image/'));
-    if (files.length === 0) return;
+  const events = {
+    paste: event => take(event, event.clipboardData),
+    dragover: event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); },
+    drop: event => take(event, event.dataTransfer),
+  };
+  const heard = event => area.isConnected ? events[event.type](event) : Object.keys(events).forEach(name => document.removeEventListener(name, heard));
+  // The file field takes what is dropped on it by itself.
+  const take = (event, { files }) => {
+    if (event.target === input && event.type === 'drop') return;
+    if (files.length > 0 && event.type === 'drop') event.preventDefault();
+    const pictures = [...files].filter(f => f.type.startsWith('image/'));
+    if (pictures.length === 0 || input.disabled) return;
     event.preventDefault();
     const list = new DataTransfer();
-    for (const file of files) list.items.add(file);
+    for (const file of pictures) list.items.add(file);
     input.files = list.files;
     input.dispatchEvent(new Event('change', { bubbles: true }));
   };
-  document.addEventListener('paste', paste);
+  for (const name of Object.keys(events)) document.addEventListener(name, heard);
 }
 
 // Draws a frame on a picture. The chosen part is kept on the element, as fractions of the picture.

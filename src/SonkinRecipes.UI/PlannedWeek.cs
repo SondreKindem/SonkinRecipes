@@ -47,16 +47,20 @@ public sealed class PlannedWeek
 
     public string DetailsOf(PlannedMeal entry)
     {
-        var details = entry.MenuId is not null ? "Menu" + (_menus.GetValueOrDefault(entry.MenuId) is { Dishes.Count: > 0 } menu ? $": {Words.Dishes(menu)}" : "")
-            : RecipeOf(entry) is { } recipe ? Words.Details(recipe with { Servings = entry.Servings ?? recipe.Servings })
-            : "";
-        return string.Join(". ", new[] { details, entry.Note }.Where(t => !string.IsNullOrEmpty(t)));
+        var recipe = RecipeOf(entry);
+        var details = entry.MenuId is not null ? _menus.GetValueOrDefault(entry.MenuId) is { } menu ? Words.Dishes(menu) : null
+            : recipe is not null ? Words.Details(recipe)
+            : null;
+        // Only worth saying when it is not what the recipe is for anyway.
+        var servings = recipe is not null && entry.Servings is { } count && count != recipe.Servings ? $"for {count:0.##}" : null;
+        return string.Join(", ", new[] { details, servings, entry.Note }.Where(t => !string.IsNullOrEmpty(t)));
     }
 
     public string Name => $"Week {ISOWeek.GetWeekOfYear(Start.ToDateTime(default))}";
     public string Dates => $"{DayAndMonth(Start)} to {DayAndMonth(Start.AddDays(6))}";
 
     public static string DayAndMonth(DateOnly day) => day.ToString("d MMMM", CultureInfo.InvariantCulture);
+    public static string ShortDate(DateOnly day) => day.ToString("d MMM", CultureInfo.InvariantCulture);
     public static string DayName(DateOnly day) => day.ToString("dddd", CultureInfo.InvariantCulture);
     public static string MealName(string? meal) => string.IsNullOrEmpty(meal) ? "Any time" : char.ToUpperInvariant(meal[0]) + meal[1..];
 

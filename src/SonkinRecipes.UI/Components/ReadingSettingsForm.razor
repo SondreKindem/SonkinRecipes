@@ -11,67 +11,74 @@
         <fieldset class="options" aria-label="Reading recipes from pictures">
             @foreach (var (mode, name, details) in Choices)
             {
-                <label class="option">
-                    <input type="radio" name="reading" checked="@(s.Mode == mode)" @onchange="() => Choose(mode)" />
-                    <span>@name<span class="sm">@details</span></span>
-                </label>
+                <div class="option">
+                    <label>
+                        <input type="radio" name="reading" checked="@(s.Mode == mode)" @onchange="() => Choose(mode)" />
+                        <span><b>@name</b><span>@details</span></span>
+                    </label>
+                    @if (s.Mode == mode && HasMore(mode))
+                    {
+                        <div class="extra">
+                            @if (mode == ReadingModes.BuiltInAi && _models is { } models)
+                            {
+                                @if (!models.CanRun)
+                                {
+                                    <p>This server does not have llama.cpp, which runs the model. The Docker image has it. Otherwise, install it and start this server again.</p>
+                                }
+                                <fieldset class="options" aria-label="Size of the model">
+                                    @foreach (var model in models.Models)
+                                    {
+                                        <div class="model">
+                                            <label>
+                                                <input type="radio" name="model" checked="@(s.BuiltInModel == model.Id)" @onchange="() => s.BuiltInModel = model.Id" />
+                                                <span><b>@model.Name</b><span>@DetailsOf(model) It downloads @InGb(model.Size) and needs about @model.MemoryGb GB of free memory while it reads.</span></span>
+                                            </label>
+                                            @if (model.State == ModelStates.Downloading)
+                                            {
+                                                <div class="work">
+                                                    <progress max="@model.Size" value="@model.Downloaded" aria-label="Downloading the model"></progress>
+                                                    <div class="row">
+                                                        <span class="sm">Downloading, @InGb(model.Downloaded) of @InGb(model.Size). You can leave this page.</span>
+                                                        <button type="button" class="btn quiet" @onclick="() => RemoveModel(model)">Stop</button>
+                                                    </div>
+                                                </div>
+                                            }
+                                            else if (model.State == ModelStates.Ready)
+                                            {
+                                                <div class="row">
+                                                    <span class="sm">Downloaded</span>
+                                                    <button type="button" class="btn quiet" @onclick="() => RemoveModel(model)">Delete it</button>
+                                                </div>
+                                            }
+                                            <ErrorNote Message="@model.Error" />
+                                        </div>
+                                    }
+                                </fieldset>
+                                <p>@(models.Models.FirstOrDefault(m => m.Id == s.BuiltInModel) is { } wanted && wanted.MemoryGb > models.MemoryGb
+                                    ? $"This server only has {models.MemoryGb} GB of memory, so this model will probably not work here."
+                                    : $"This server has {models.MemoryGb} GB of memory in total. One picture takes about a minute on an ordinary computer, and longer on a small one such as a Raspberry Pi.")</p>
+                            }
+                            @if (ReadingModes.UsesAi(mode))
+                            {
+                                <p>The model must be able to see pictures. The service must offer an OpenAI-style API, as Ollama, llama.cpp and most online services do. It also helps with web pages and texts that have no clear ingredient list.</p>
+                                <label>
+                                    Address of the AI service
+                                    <input type="text" inputmode="url" autocapitalize="none" placeholder="@(s.Mode == ReadingModes.LocalAi ? "http://192.168.1.20:11434/v1" : "https://api.example.com/v1")" @bind="s.AiAddress" />
+                                </label>
+                                <label>Model<input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@(s.Mode == ReadingModes.LocalAi ? "qwen3-vl:4b" : "")" @bind="s.AiModel" /></label>
+                                <label>
+                                    Key@(s.Mode == ReadingModes.LocalAi ? ", if it needs one" : "")
+                                    <input type="password" autocomplete="off" placeholder="@(s.HasAiKey ? "Saved. Leave empty to keep it." : "")" @bind="s.AiKey" />
+                                </label>
+                            }
+                        </div>
+                    }
+                </div>
             }
         </fieldset>
-        @if (s.Mode == ReadingModes.BuiltInAi && _models is { } models)
-        {
-            @if (!models.CanRun)
-            {
-                <p class="note">This server does not have llama.cpp, which runs the model. The Docker image has it. Otherwise, install it and start this server again.</p>
-            }
-            <fieldset class="options" aria-label="Size of the model">
-                @foreach (var model in models.Models)
-                {
-                    <div class="stack">
-                        <label class="option">
-                            <input type="radio" name="model" checked="@(s.BuiltInModel == model.Id)" @onchange="() => s.BuiltInModel = model.Id" />
-                            <span>@model.Name<span class="sm">@DetailsOf(model) It downloads @InGb(model.Size) and needs about @model.MemoryGb GB of free memory while it reads.</span></span>
-                        </label>
-                        @if (model.State == ModelStates.Downloading)
-                        {
-                            <div class="work">
-                                <progress max="@model.Size" value="@model.Downloaded" aria-label="Downloading the model"></progress>
-                                <div class="row">
-                                    <span class="sm">Downloading, @InGb(model.Downloaded) of @InGb(model.Size). You can leave this page.</span>
-                                    <button type="button" class="btn" @onclick="() => RemoveModel(model)">Stop</button>
-                                </div>
-                            </div>
-                        }
-                        else if (model.State == ModelStates.Ready)
-                        {
-                            <div class="row">
-                                <span class="sm">Downloaded</span>
-                                <button type="button" class="btn" @onclick="() => RemoveModel(model)">Delete it</button>
-                            </div>
-                        }
-                        <ErrorNote Message="@model.Error" />
-                    </div>
-                }
-            </fieldset>
-            <p class="note">@(models.Models.FirstOrDefault(m => m.Id == s.BuiltInModel) is { } wanted && wanted.MemoryGb > models.MemoryGb
-                ? $"This server only has {models.MemoryGb} GB of memory, so this model will probably not work here."
-                : $"This server has {models.MemoryGb} GB of memory in total. One picture takes about a minute on an ordinary computer, and longer on a small one such as a Raspberry Pi.")</p>
-        }
-        @if (ReadingModes.UsesAi(s.Mode))
-        {
-            <p class="note">The model must be able to see pictures. The service must offer an OpenAI-style API, as Ollama, llama.cpp and most online services do. It also helps with web pages and texts that have no clear ingredient list.</p>
-            <label>
-                Address of the AI service
-                <input type="text" inputmode="url" autocapitalize="none" placeholder="@(s.Mode == ReadingModes.LocalAi ? "http://192.168.1.20:11434/v1" : "https://api.example.com/v1")" @bind="s.AiAddress" />
-            </label>
-            <label>Model<input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@(s.Mode == ReadingModes.LocalAi ? "qwen3-vl:4b" : "")" @bind="s.AiModel" /></label>
-            <label>
-                Key@(s.Mode == ReadingModes.LocalAi ? ", if it needs one" : "")
-                <input type="password" autocomplete="off" placeholder="@(s.HasAiKey ? "Saved. Leave empty to keep it." : "")" @bind="s.AiKey" />
-            </label>
-        }
-        <label class="check">
+        <label class="option">
             <input type="checkbox" @bind="s.InBrowser" />
-            <span>Let browsers do the text recognition<span class="sm">Takes that work off your server. Each browser downloads about 10 MB the first time, and an older phone can be slow. If a browser cannot do it, your server does what you chose above.</span></span>
+            <span><b>Let browsers do the text recognition</b><span>Takes that work off your server. Each browser downloads about 10 MB the first time, and an older phone can be slow. If a browser cannot do it, your server does what you chose above.</span></span>
         </label>
         <ErrorNote Message="@_error" />
         <div class="row">
@@ -107,6 +114,8 @@ else
     BuiltInModelList? _models;
     string? _error, _message;
     bool _busy, _watching;
+
+    bool HasMore(string mode) => ReadingModes.UsesAi(mode) || (mode == ReadingModes.BuiltInAi && _models is not null);
 
     BuiltInModelInfo? Chosen => _models?.Models.FirstOrDefault(m => m.Id == _settings?.BuiltInModel);
 

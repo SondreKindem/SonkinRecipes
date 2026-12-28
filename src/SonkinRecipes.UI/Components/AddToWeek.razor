@@ -9,8 +9,8 @@
         <div class="row between">
             <div><b>@week.Name</b><br /><span class="sm">@week.Dates</span></div>
             <div class="row">
-                <button type="button" class="btn" disabled="@_busy" @onclick="() => Load(week.Start.AddDays(-7))">Previous</button>
-                <button type="button" class="btn" disabled="@_busy" @onclick="() => Load(week.Start.AddDays(7))">Next</button>
+                <button type="button" class="round" aria-label="Previous week" disabled="@_busy" @onclick="() => Load(week.Start.AddDays(-7))"><Icon Name="left" /></button>
+                <button type="button" class="round" aria-label="Next week" disabled="@_busy" @onclick="() => Load(week.Start.AddDays(7))"><Icon Name="right" /></button>
             </div>
         </div>
         <div class="days">

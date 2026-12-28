@@ -41,6 +41,7 @@ public sealed class RecipeStore(AppDb db, ImageStore images, PlanningStore plann
         recipe.Id = id ?? Guid.CreateVersion7().ToString("n");
         recipe.CreatedAt = recipe.UpdatedAt = time.NowAfter(null);
         recipe.Source ??= new RecipeSource { Kind = SourceKinds.Manual };
+        recipe.Color = await NextColor(cancel);
         db.Recipes.Add(new RecipeRow
         {
             Id = recipe.Id,
@@ -64,10 +65,11 @@ public sealed class RecipeStore(AppDb db, ImageStore images, PlanningStore plann
         var stored = Read(row.Json);
         if (basedOn is not null && basedOn != stored.UpdatedAt) return (SaveOutcome.Changed, null);
 
-        var (createdAt, previous) = (stored.CreatedAt, stored.UpdatedAt);
+        var (createdAt, previous, color) = (stored.CreatedAt, stored.UpdatedAt, stored.Color);
         var recipe = change(stored);
         recipe.Id = id;
         recipe.CreatedAt = createdAt;
+        recipe.Color = color;
         recipe.UpdatedAt = time.NowAfter(previous);
 
         row.Json = Write(recipe);
@@ -98,6 +100,13 @@ public sealed class RecipeStore(AppDb db, ImageStore images, PlanningStore plann
         return true;
     }
 
+    async Task<string> NextColor(CancellationToken cancel)
+    {
+        // Enough to meet every colour, however they are spread, without reading a large collection.
+        var newest = await db.Recipes.AsNoTracking().OrderByDescending(r => r.UpdatedAt).Take(30).Select(r => r.Json).ToListAsync(cancel);
+        return RecipeColors.Next(newest.Select(r => Read(r).Color));
+    }
+
     static Recipe Read(string json) => JsonSerializer.Deserialize<Recipe>(json, RecipeJson.Options)!;
 
     static string Write(Recipe recipe) => JsonSerializer.Serialize(recipe, RecipeJson.Options);
@@ -107,13 +116,13 @@ public sealed class RecipeStore(AppDb db, ImageStore images, PlanningStore plann
         .Concat((r.Ingredients ?? []).SelectMany(g => g.Items).Select(i => i.Text))
         .Where(t => !string.IsNullOrEmpty(t))).ToLowerInvariant();
 
-    static RecipeSummary Summarize(Recipe r)
+    internal static RecipeSummary Summarize(Recipe r)
     {
         var snippet = r.Description
             ?? string.Join(", ", (r.Ingredients ?? []).SelectMany(g => g.Items).Select(i => i.Item ?? i.Text).Take(8));
         if (snippet.Length > 300) snippet = snippet[..300];
         return new(r.Id, r.Title, snippet == "" ? null : snippet, r.Cover()?.Id,
             r.TotalMinutes ?? (r.PrepMinutes + r.CookMinutes) ?? r.CookMinutes ?? r.PrepMinutes,
-            r.Servings, r.Tags ?? [], !r.HasStructure());
+            r.Servings, r.Tags ?? [], !r.HasStructure(), r.Color);
     }
 }

@@ -2,32 +2,40 @@
 @inject RecipeApi Api
 
 <PageTitle>Menus</PageTitle>
-<div class="wrap">
-    <h1>Menus</h1>
-    <ErrorNote Message="@_error" />
-    @if (_menus is not null)
+<div class="wrap head"><h1>Menus</h1></div>
+@if (_error is not null)
+{
+    <div class="wrap"><ErrorNote Message="@_error" /></div>
+}
+@if (_menus is not null)
+{
+    @if (_menus.Count == 0)
     {
-        @if (_menus.Count == 0)
-        {
-            <p>A menu is the dishes for one meal, such as a starter, a main and a dessert. You can put it in the week as one thing.</p>
-        }
-        <div class="menus">
-            @foreach (var menu in _menus)
-            {
-                <a @key="menu.Id" class="mcard" href="menus/@menu.Id">
-                    <h2>@menu.Title</h2>
-                    <span>
-                        @foreach (var dish in menu.Dishes.DefaultIfEmpty("No dishes yet"))
-                        {
-                            <span>@dish</span>
-                        }
-                    </span>
-                </a>
-            }
-            <a class="mcard new" href="menus/new"><h2>New menu</h2></a>
-        </div>
+        <div class="wrap"><p>A menu is the dishes for one meal, such as a starter, a main and a dessert. You can put it in the week as one thing.</p></div>
     }
-</div>
+    <div class="menus">
+        @foreach (var (menu, place) in _menus.Select((m, i) => (m, i)))
+        {
+            <a @key="menu.Id" class="mcard @Looks.Color(place)" href="menus/@menu.Id">
+                <span class="plates">
+                    @if (menu.Recipes is { Count: > 0 } recipes)
+                    {
+                        @foreach (var recipe in recipes)
+                        {
+                            <Plate Recipe="recipe" />
+                        }
+                    }
+                    else
+                    {
+                        <Plate Drawing="other" />
+                    }
+                </span>
+                <span><h2>@menu.Title</h2><span>@Words.Dishes(menu)</span></span>
+            </a>
+        }
+        <a class="mcard new" href="menus/new"><Icon Name="plus" Size="30" /><h2>New menu</h2></a>
+    </div>
+}
 
 @code {
     List<MenuSummary>? _menus;

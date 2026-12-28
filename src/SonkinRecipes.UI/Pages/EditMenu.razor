@@ -20,9 +20,12 @@
 else
 {
     <form @onsubmit="Save" @oninput="() => _changed = true">
-        <div class="wrap">
-            <div class="panel form">
+        <div class="split edit">
+            <div class="side @Looks.Color(First?.Color)">
+                <Plate Recipe="First" />
                 <h1>@Heading</h1>
+            </div>
+            <div class="body form">
                 <label>Name<input type="text" required maxlength="@RecipeRules.MaxTitleLength" placeholder="Friday with friends" @bind="m.Title" /></label>
                 <label class="short">How many people<input type="number" min="1" step="any" placeholder="Not given" @bind="m.Servings" /></label>
                 @foreach (var section in m.Sections!)
@@ -32,13 +35,14 @@ else
                         @foreach (var dish in section.Items)
                         {
                             var name = NameOf(dish);
-                            <div class="pick">
-                                <RecipeThumb Recipe="@_recipes.GetValueOrDefault(dish.RecipeId ?? "")" />
+                            var recipe = _recipes.GetValueOrDefault(dish.RecipeId ?? "");
+                            <div class="pick @(recipe is null ? "mist" : Looks.Color(recipe.Color))">
+                                <Plate Recipe="recipe" />
                                 <b>@name</b>
                                 <span class="tools">
-                                    <button type="button" class="x" aria-label="Move @name up" disabled="@(!CanMove(section, dish, -1))" @onclick="() => Move(section, dish, -1)">↑</button>
-                                    <button type="button" class="x" aria-label="Move @name down" disabled="@(!CanMove(section, dish, 1))" @onclick="() => Move(section, dish, 1)">↓</button>
-                                    <button type="button" class="x" aria-label="Remove @name" @onclick="() => Remove(section, dish)">×</button>
+                                    <button type="button" class="x" aria-label="Move @name up" disabled="@(!CanMove(section, dish, -1))" @onclick="() => Move(section, dish, -1)"><Icon Name="up" /></button>
+                                    <button type="button" class="x" aria-label="Move @name down" disabled="@(!CanMove(section, dish, 1))" @onclick="() => Move(section, dish, 1)"><Icon Name="down" /></button>
+                                    <button type="button" class="x" aria-label="Remove @name" @onclick="() => Remove(section, dish)"><Icon Name="close" /></button>
                                 </span>
                             </div>
                         }
@@ -109,6 +113,9 @@ else
             _error = e.Message;
         }
     }
+
+    /// <summary>The recipe that the page takes its colour and plate from.</summary>
+    RecipeSummary? First => _menu!.Dishes().Select(d => _recipes.GetValueOrDefault(d.RecipeId ?? "")).FirstOrDefault(r => r is not null);
 
     string NameOf(Dish dish) => dish.Text ?? _recipes.GetValueOrDefault(dish.RecipeId ?? "")?.Title ?? "Deleted recipe";
 

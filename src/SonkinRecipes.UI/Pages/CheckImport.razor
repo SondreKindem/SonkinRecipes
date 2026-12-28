@@ -10,43 +10,53 @@
 @if (_draft is { } d)
 {
     <form @onsubmit="Save" @oninput="() => _changed = true">
-        <div class="wrap">
-            <div class="stack">
-                <h1>Check the recipe</h1>
-                @if (_import!.Recipe.Source?.Url is { } url && RecipeRules.IsWebAddress(url))
-                {
-                    <p class="sm">Read from <a href="@url" target="_blank" rel="noopener noreferrer">@Shorten(url)</a></p>
-                }
-                @if (_import.Notice is not null)
-                {
-                    <p class="note">@_import.Notice</p>
-                }
-            </div>
+        <div class="split @(HasOriginal ? _showOriginal ? "check showorig" : "check showform" : "edit")">
             @if (HasOriginal)
             {
-                <div class="seg ponly" role="group" aria-label="Show">
-                    <button type="button" aria-pressed="@(_showOriginal ? "false" : "true")" @onclick="() => _showOriginal = false">Recipe</button>
-                    <button type="button" aria-pressed="@(_showOriginal ? "true" : "false")" @onclick="() => _showOriginal = true">Original</button>
+                <section class="side on sage orig">
+                    <h2>Original</h2>
+                    <div class="sheets">
+                        @foreach (var image in Originals)
+                        {
+                            @* The app opens it in the phone's picture viewer, which it can only do for a link that stays in the page. *@
+                            <a href="@UrlOf(image.Id)" target="@(Device is null ? "_blank" : "_top")" title="Open the whole picture"><img class="paper" src="@UrlOf(image.Id)" alt="The original" /></a>
+                        }
+                        @if (Originals.Count == 0)
+                        {
+                            <p class="paper asis">@_import!.Recipe.Source!.OriginalText</p>
+                        }
+                    </div>
+                </section>
+            }
+            else
+            {
+                <div class="side on sage">
+                    <Plate Url="@(_import!.Recipe.Cover() is { } cover ? UrlOf(cover.Id) : null)" Tags="_import.Recipe.Tags" />
+                    <h1>Check the recipe</h1>
                 </div>
             }
-            <div class="rev @(HasOriginal ? _showOriginal ? "showorig" : "showform" : "solo")">
-                @if (HasOriginal)
-                {
-                    <section class="orig">
-                        <h2>Original</h2>
-                        <div class="sheets">
-                            @foreach (var image in Originals)
-                            {
-                                @* The app opens it in the phone's picture viewer, which it can only do for a link that stays in the page. *@
-                                <a href="@UrlOf(image.Id)" target="@(Device is null ? "_blank" : "_top")" title="Open the whole picture"><img class="paper" src="@UrlOf(image.Id)" alt="The original" /></a>
-                            }
-                            @if (Originals.Count == 0)
-                            {
-                                <p class="quote asis">@_import.Recipe.Source!.OriginalText</p>
-                            }
+            <div class="body">
+                <div class="top-of-form">
+                    @if (HasOriginal)
+                    {
+                        <h1>Check the recipe</h1>
+                    }
+                    @if (_import!.Recipe.Source?.Url is { } url && RecipeRules.IsWebAddress(url))
+                    {
+                        <p>Read from <a href="@url" target="_blank" rel="noopener noreferrer">@Shorten(url)</a></p>
+                    }
+                    @if (_import.Notice is not null)
+                    {
+                        <p class="note">@_import.Notice</p>
+                    }
+                    @if (HasOriginal)
+                    {
+                        <div class="seg ponly" role="group" aria-label="Show">
+                            <button type="button" aria-pressed="@(_showOriginal ? "false" : "true")" @onclick="() => _showOriginal = false">Recipe</button>
+                            <button type="button" aria-pressed="@(_showOriginal ? "true" : "false")" @onclick="() => _showOriginal = true">Original</button>
                         </div>
-                    </section>
-                }
+                    }
+                </div>
                 <section class="form">
                     <RecipeFields Draft="d" OnChange="() => _changed = true" Checks="_checks" PictureUrl="UrlOf" OnChecked="Approve">
                         <Picture>
@@ -77,8 +87,8 @@
 }
 else
 {
-    <div class="wrap">
-        <div class="panel">
+    <Door Color="@(_import is { State: ImportStates.Failed } ? "rhubarb" : "sage")" Drawing="other">
+        <div class="form">
             @if (_missing)
             {
                 <h1>Nothing to check here</h1>
@@ -87,8 +97,8 @@ else
             else if (_import is { State: ImportStates.Failed } failed)
             {
                 <h1>The recipe could not be read</h1>
-                <div class="err stack" role="alert">
-                    <p>@failed.Error</p>
+                <div class="form" role="alert">
+                    <p class="lead">@failed.Error</p>
                     @if (failed.Kind == SourceKinds.Website)
                     {
                         <p>You can still bring the recipe in another way.</p>
@@ -96,7 +106,7 @@ else
                     <div class="row">
                         @if (failed.Kind == SourceKinds.Website)
                         {
-                            <button type="button" class="btn" @onclick="@(() => StartOver("text"))">Paste the text</button>
+                            <button type="button" class="btn pri" @onclick="@(() => StartOver("text"))">Paste the text</button>
                             <button type="button" class="btn" @onclick="@(() => StartOver("picture"))">Use a screenshot</button>
                         }
                         <button type="button" class="btn" disabled="@_busy" @onclick="Retry">Try again</button>
@@ -118,7 +128,7 @@ else
             }
             <ErrorNote Message="@_error" />
         </div>
-    </div>
+    </Door>
 }
 
 @code {

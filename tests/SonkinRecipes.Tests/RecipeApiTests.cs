@@ -1,7 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
 using SonkinRecipes.Core;
+using SonkinRecipes.Server.Data;
 
 namespace SonkinRecipes.Tests;
 
@@ -54,6 +58,36 @@ public sealed class RecipeApiTests : IAsyncLifetime
         Assert.Contains("\"tags\":[\"Middag\"]", stored);
         Assert.DoesNotContain("\"text\":\"\"", stored);
         Assert.DoesNotContain("prepMinutes", stored);
+    }
+
+    [Fact]
+    public async Task Gives_each_recipe_a_color_that_it_keeps()
+    {
+        List<Recipe> added = [];
+        for (var i = 0; i < 7; i++) added.Add(await Add(new() { Title = $"Recipe {i}", Color = "sky" }));
+        Assert.Equal([.. RecipeColors.All, "sky"], added.Select(r => r.Color));
+
+        // An app from before there were colours leaves it out.
+        var changed = await Read(await Put(added[1] with { Title = "Changed", Color = null }));
+        Assert.Equal("butter", changed.Color);
+        var listed = (await _browser.GetFromJsonAsync<List<RecipeSummary>>("/api/recipes", RecipeJson.Options))!;
+        Assert.Equal("butter", listed.Single(r => r.Title == "Changed").Color);
+        // Butter was used last now, so the oldest one left is sage.
+        Assert.Equal("sage", (await Add(new() { Title = "One more" })).Color);
+    }
+
+    [Fact]
+    public async Task Gives_recipes_from_before_there_were_colors_one_each()
+    {
+        for (var i = 0; i < 3; i++) await Add(new() { Title = $"Grøt {i}" });
+        await using var scope = _server.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+        var migrator = db.GetService<IMigrator>();
+        await migrator.MigrateAsync("20261227231645_Planning");
+        Assert.DoesNotContain("color", await _browser.GetStringAsync("/api/recipes"));
+        await migrator.MigrateAsync();
+        var listed = (await _browser.GetFromJsonAsync<List<RecipeSummary>>("/api/recipes", RecipeJson.Options))!;
+        Assert.Equal([("Grøt 2", "sage"), ("Grøt 1", "butter"), ("Grøt 0", "sky")], listed.Select(r => (r.Title, r.Color!)));
     }
 
     [Theory]

@@ -4,6 +4,7 @@ using Android.Content.PM;
 using Android.Graphics;
 using Android.OS;
 using AndroidX.Core.Content;
+using AndroidX.Core.View;
 using SonkinRecipes.Core;
 using SonkinRecipes.Reading;
 using SonkinRecipes.UI;
@@ -26,6 +27,14 @@ public class MainActivity : MauiAppCompatActivity
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+        // The app is light behind the phone's own bars, so what they show has to be dark.
+        if (Window is { } window && WindowCompat.GetInsetsController(window, window.DecorView) is { } bars)
+        {
+            bars.AppearanceLightStatusBars = true;
+            // Older phones cannot show dark buttons at the bottom, and keep a black bar there.
+            if (OperatingSystem.IsAndroidVersionAtLeast(26)) bars.AppearanceLightNavigationBars = true;
+            if (OperatingSystem.IsAndroidVersionAtLeast(26) && !OperatingSystem.IsAndroidVersionAtLeast(35)) window.SetNavigationBarColor(Android.Graphics.Color.White);
+        }
         // A saved state means Android is recreating us, so this intent was handled already.
         if (savedInstanceState is null) Receive(Intent);
     }

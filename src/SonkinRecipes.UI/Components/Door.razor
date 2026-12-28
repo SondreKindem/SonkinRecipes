@@ -1,0 +1,11 @@
+@* A page with one thing to do, beside a large plate. *@
+<div class="door">
+    <div class="side @Looks.Color(Color)"><Plate Drawing="@Drawing" /></div>
+    <div class="body">@ChildContent</div>
+</div>
+
+@code {
+    [Parameter] public string Color { get; set; } = "sky";
+    [Parameter] public string Drawing { get; set; } = "breakfast";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

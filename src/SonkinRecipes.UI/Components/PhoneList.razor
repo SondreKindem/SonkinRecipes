@@ -5,14 +5,14 @@
     <h2>Android app</h2>
     @if (_phones is { Count: > 0 })
     {
-        <ul class="waiting">
+        <ul class="pills">
             @foreach (var phone in _phones)
             {
-                <li @key="phone.Id">
-                    <span><b>@phone.Name</b><span class="sm">@(phone.IsThisOne ? "This phone" : $"Last used {phone.LastUsedAt.ToLocalTime().ToString("d MMMM yyyy", CultureInfo.InvariantCulture)}")</span></span>
+                <li class="pill" @key="phone.Id">
+                    <span><b>@phone.Name</b>@(phone.IsThisOne ? "This phone" : $"Last used {phone.LastUsedAt.ToLocalTime().ToString("d MMMM yyyy", CultureInfo.InvariantCulture)}")</span>
                     @if (!phone.IsThisOne)
                     {
-                        <button type="button" class="btn" aria-label="Sign out @phone.Name" @onclick="() => Remove(phone)">Sign out</button>
+                        <button type="button" class="btn quiet" aria-label="Sign out @phone.Name" @onclick="() => Remove(phone)">Sign out</button>
                     }
                 </li>
             }
@@ -29,6 +29,7 @@
         else
         {
             <div><button type="button" class="btn" @onclick="() => _showCode = true">Connect a phone</button></div>
+            <p>Shows a code to scan with the phone's camera.</p>
         }
     }
     <ErrorNote Message="@_error" />

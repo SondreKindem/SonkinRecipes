@@ -166,4 +166,4 @@ The app is signed with a key that only the repository's secrets have. Before the
 | `ANDROID_KEYSTORE` | The keystore file as text, from `base64 -w0 sonkin-recipes.keystore` |
 | `ANDROID_KEYSTORE_PASSWORD` | Its password. The key inside is called `sonkinrecipes` and has the same password. |
 
-The fonts, Familjen Grotesk and Inter, are included under the SIL Open Font License. The text recognition models come from PaddleOCR under the Apache License 2.0. ONNX Runtime Web is included under the MIT License. See [Models](src/SonkinRecipes.Reading/Models/README.md).
+The font, Jost, is included under the SIL Open Font License. The text recognition models come from PaddleOCR under the Apache License 2.0. ONNX Runtime Web is included under the MIT License. See [Models](src/SonkinRecipes.Reading/Models/README.md).

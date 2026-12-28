@@ -9,7 +9,7 @@ public static class Words
     public static string? Minutes(decimal? minutes)
     {
         if (minutes is not { } total) return null;
-        if (total < 90) return $"{total:0.#} min";
+        if (total < 60) return $"{total:0.#} min";
         var hours = Math.Floor(total / 60);
         var rest = total - hours * 60;
         return rest == 0 ? $"{hours:0} h" : $"{hours:0} h {rest:0.#} min";
@@ -22,14 +22,8 @@ public static class Words
         $"recipes/{id}" + (servings is { } count ? $"?servings={count.ToString(CultureInfo.InvariantCulture)}" : "");
 
     /// <summary>What is worth knowing about a recipe in a list.</summary>
-    public static string Details(RecipeSummary recipe)
-    {
-        var details = string.Join(", ", new[]
-        {
-            Minutes(recipe.Minutes), recipe.Servings is { } servings ? Servings(servings) : null,
-        }.OfType<string>());
-        return details != "" ? details : recipe.DescriptionOnly ? "Description" : "Ingredients and steps";
-    }
+    public static string Details(RecipeSummary recipe) =>
+        Minutes(recipe.Minutes) ?? (recipe.DescriptionOnly ? "Description" : recipe.Servings is { } servings ? Servings(servings) : "Ingredients and steps");
 
     public static string Dishes(MenuSummary menu) => menu.Dishes.Count == 0 ? "No dishes yet" : string.Join(", ", menu.Dishes);
 }

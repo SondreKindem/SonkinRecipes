@@ -3,8 +3,8 @@
 @inject NavigationManager Navigation
 
 <PageTitle>Sign in to Sonkin Recipes</PageTitle>
-<div class="wrap">
-    <div class="panel narrow">
+<Door>
+    <div class="form">
         <h1>Sign in</h1>
         <ErrorNote Message="@(_error ?? ProviderError)" />
         @if (Session.ProviderName is { } provider)
@@ -25,7 +25,7 @@
             </form>
         }
     </div>
-</div>
+</Door>
 
 @code {
     [Parameter, EditorRequired] public required Session Session { get; set; }

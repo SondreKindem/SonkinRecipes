@@ -1,0 +1,22 @@
+@inject IServiceProvider Services
+
+@* A round plate with a photo, or a drawing when there is none. The names beside it say what it is. *@
+<img class="plate" src="@Source" alt="" loading="lazy" />
+
+@code {
+    [Parameter] public RecipeSummary? Recipe { get; set; }
+
+    /// <summary>A photo to show, when there is no <see cref="Recipe"/>.</summary>
+    [Parameter] public string? Url { get; set; }
+
+    /// <summary>What to choose a drawing by, when there is no <see cref="Recipe"/> and no photo.</summary>
+    [Parameter] public IEnumerable<string>? Tags { get; set; }
+
+    /// <summary>The drawing itself.</summary>
+    [Parameter] public string? Drawing { get; set; }
+
+    // The page that opens the app shows a plate too, and has nothing to do with the recipes.
+    string Source => Recipe is { CoverId: { } cover }
+        ? Services.GetRequiredService<RecipeApi>().ImageUrl(Recipe.Id, cover)
+        : Url ?? Looks.DrawingUrl(Drawing ?? Looks.Drawing(Recipe?.Tags ?? Tags));
+}

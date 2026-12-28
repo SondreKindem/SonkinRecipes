@@ -100,4 +100,8 @@ public static class Meals
 }
 
 /// <param name="Dishes">What the dishes are called, in order.</param>
-public sealed record MenuSummary(string Id, string Title, List<string> Dishes);
+/// <param name="Recipes">The first few recipes in it, to show pictures of.</param>
+public sealed record MenuSummary(string Id, string Title, List<string> Dishes, List<RecipeSummary>? Recipes = null)
+{
+    public const int MaxRecipes = 3;
+}

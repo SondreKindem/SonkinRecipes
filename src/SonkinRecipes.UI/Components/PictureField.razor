@@ -6,10 +6,8 @@
 <section class="list">
     <h2>Picture</h2>
     <div class="row">
-        @if (Shown is { } picture)
-        {
-            <img class="thumb" src="@picture" alt="Chosen picture" />
-        }
+        <span class="thumb @Looks.Color(Recipe.Color)"><Plate Url="@Shown" Tags="Recipe.Tags" /></span>
+        <div class="row">
         <label class="btn file">
             @(Shown is null ? "Choose a picture" : "Change picture")
             <InputFile OnChange="Choose" accept="image/*" />
@@ -26,6 +24,7 @@
         {
             <span class="sm" role="status">Reading the picture…</span>
         }
+        </div>
     </div>
     @if (_cropping is { } original)
     {

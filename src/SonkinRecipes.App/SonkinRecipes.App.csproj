@@ -29,8 +29,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <MauiIcon Include="Resources/AppIcon/appicon.svg" ForegroundFile="Resources/AppIcon/appiconfg.svg" Color="#1d3fa0" />
-    <MauiSplashScreen Include="Resources/Splash/splash.svg" Color="#1d3fa0" BaseSize="128,128" />
+    <MauiIcon Include="Resources/AppIcon/appicon.svg" ForegroundFile="Resources/AppIcon/appiconfg.svg" Color="#17694f" />
+    <MauiSplashScreen Include="Resources/Splash/splash.svg" Color="#17694f" BaseSize="128,128" />
     <MauiAsset Include="../SonkinRecipes.Reading/Models/*.onnx;../SonkinRecipes.Reading/Models/*.txt" LogicalName="models/%(Filename)%(Extension)" />
   </ItemGroup>
 
