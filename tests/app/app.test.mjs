@@ -239,7 +239,7 @@ const steps = {
       sh(`appops set ${APP} REQUEST_INSTALL_PACKAGES allow`);
       await inApp(`document.querySelector('a.cog').click()`);
       await press(inApp, 'Check for updates');
-      await sees(inApp, '99.0.0 is available');
+      await sees(inApp, '99.0.0 is out');
       shoot('update');
       await press(inApp, 'Update');
       await until("Android's question", () => !front().includes('MainActivity'));

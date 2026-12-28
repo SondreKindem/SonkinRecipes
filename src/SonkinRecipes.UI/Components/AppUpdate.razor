@@ -4,7 +4,7 @@
 <section class="stack">
     <ul class="pills">
         <li class="pill">
-            <span role="status"><b>Version @Device.Version</b>@Status</span>
+            <span role="status"><b>@Device.Version</b>@Status</span>
             @if (_release is null)
             {
                 <button type="button" class="btn quiet" disabled="@_busy" @onclick="Check">Check for updates</button>
@@ -28,7 +28,7 @@
     }
     else if (_release is not null)
     {
-        <p class="sm"><a href="@_release.Page" target="_blank" rel="noopener">What is new</a></p>
+        <p class="sm"><a href="@_release.Page" target="_blank" rel="noopener">What is new</a> in @_release.Version (@Math.Ceiling(_release.Size / 1e6) MB)</p>
     }
     <ErrorNote Message="@_error" />
 </section>
@@ -46,9 +46,9 @@
     string Status =>
         _busy ? "Checking…"
         : _downloaded is { } bytes ? $"Downloading, {bytes * 100 / Math.Max(1, _release!.Size)} %"
-        : _release is not null ? $"{_release.Version} is available, {Math.Ceiling(_release.Size / 1e6):0} MB"
-        : _latest ? "This is the latest version"
-        : "This app";
+        : _release is not null ? $"{_release.Version} is out"
+        : _latest ? "Up to date"
+        : "Installed";
 
     async Task Check()
     {
