@@ -25,7 +25,7 @@ This makes a Debian 13 container (LXC) and installs the latest release in it. Ru
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/SondreKindem/SonkinRecipes/main/proxmox/sonkin-recipes.sh)"
 ```
 
-It shows the settings first and lets you change them: 2 cores, 4 GB of memory, 10 GB of disk and an address from DHCP. At the end it prints the address and the setup code.
+It shows the settings first and lets you change them: 2 cores, 4 GB of memory, 10 GB of disk and an address from DHCP. That is enough for everything except the large AI model, which needs 8 GB of memory. At the end it prints the address and the setup code.
 
 To update, open the container's console in Proxmox and type `update`. If the new version does not start, the old one is put back along with the database from before the update. The script only updates Sonkin Recipes. Debian itself is updated with `apt update && apt upgrade`.
 
