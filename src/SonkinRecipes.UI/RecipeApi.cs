@@ -105,6 +105,7 @@ public sealed class RecipeApi(HttpClient http)
     public Task<ImportDraft?> GetImport(string id) => ReadIfThere<ImportDraft>(ImportPath(id));
 
     public Task<ImportDraft> RetryImport(string id) => Read<ImportDraft>(HttpMethod.Post, $"{ImportPath(id)}/retry");
+    public Task<ImportDraft> ImportPage(CopiedPage page) => Read<ImportDraft>(HttpMethod.Post, "api/imports/page", Json(page));
     public Task<ImportDraft> ImportCopiedPage(string id, CopiedPage page) => Read<ImportDraft>(HttpMethod.Post, $"{ImportPath(id)}/page", Json(page));
     public Task<Recipe> SaveImport(string id, Recipe recipe) => Read<Recipe>(HttpMethod.Post, $"{ImportPath(id)}/save", Json(recipe));
     public Task DeleteImport(string id) => Send(HttpMethod.Delete, ImportPath(id));

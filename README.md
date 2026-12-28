@@ -37,7 +37,11 @@ The recipes are in `/var/lib/sonkin-recipes`, and the [settings](#settings-for-t
 
 **Add recipe** takes a link, pictures of one recipe, or pasted text. What was read opens as a draft, so you can check it before saving. Pictures can be cropped first, which keeps the rest of the page out. Lines from a picture are shown beside that part of the picture, and amounts that were hard to read are marked. The original is kept with the recipe.
 
-The server opens links itself and only connects to addresses on the public internet. Some websites block this. For those, open the page yourself, copy all of it, and paste it where the app says that the page could not be read. A screenshot also works.
+The server opens links itself and only connects to addresses on the public internet. Some websites block this. For those:
+
+- In the Android app, press **Open the page** when a link could not be read. The page opens inside the app, and **Import this page** reads what you see.
+- On a computer, drag **Import to Sonkin Recipes** from the Add recipe screen to your bookmarks bar, and click it when you have a recipe open. It only sends the page to your own server.
+- Anywhere, copy all of the page and paste it where the app says that it could not be read. A screenshot also works.
 
 An admin chooses in **Settings** how pictures are read:
 

@@ -162,6 +162,18 @@ public sealed class ImportApiTests : IDisposable
     }
 
     [Fact]
+    public async Task A_page_from_the_bookmark_is_read_without_opening_it()
+    {
+        var browser = await Admin();
+        var draft = await Finish(browser, await browser.PostAsJsonAsync("/api/imports/page", new CopiedPage(WebRecipeTests.Embedded, Url: "https://food.example/quiche"), RecipeJson.Options));
+        Assert.Equal((ImportStates.Ready, "Taco & ost-quiche", "https://food.example/quiche"), (draft.State, draft.Recipe.Title, draft.Recipe.Source!.Url));
+        Assert.DoesNotContain(_web.Seen, s => s.Request.RequestUri!.AbsolutePath == "/quiche");
+
+        foreach (var wrong in new CopiedPage[] { new(WebRecipeTests.Embedded), new(WebRecipeTests.Embedded, Url: "javascript:alert(1)"), new(" ", Url: "https://food.example/") })
+            Assert.Equal(HttpStatusCode.BadRequest, (await browser.PostAsJsonAsync("/api/imports/page", wrong, RecipeJson.Options)).StatusCode);
+    }
+
+    [Fact]
     public async Task Addresses_inside_the_network_are_not_opened()
     {
         var browser = await _server.Admin();

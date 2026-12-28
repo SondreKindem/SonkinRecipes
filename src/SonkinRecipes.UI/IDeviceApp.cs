@@ -1,3 +1,5 @@
+using SonkinRecipes.Core;
+
 namespace SonkinRecipes.UI;
 
 /// <summary>
@@ -17,6 +19,12 @@ public interface IDeviceApp
 
     /// <summary>Opens the camera. Returns null when no photo was taken.</summary>
     Task<byte[]?> TakePhoto();
+
+    /// <summary>
+    /// Opens a web page in a window of its own, where a person can get past what stops the server.
+    /// Returns null when they turned back.
+    /// </summary>
+    Task<CopiedPage?> OpenPage(string url);
 
     /// <summary>Raised when another app has shared something. It waits here until a screen takes it.</summary>
     event Action? Shared;

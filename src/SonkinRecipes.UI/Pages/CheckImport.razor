@@ -101,18 +101,31 @@ else
                     <p class="lead">@failed.Error</p>
                     @if (failed is { Kind: SourceKinds.Website, Recipe.Source.Url: { } blocked } && RecipeRules.IsWebAddress(blocked))
                     {
-                        <p>If you can see the recipe yourself, <a href="@blocked" target="_blank" rel="noopener noreferrer">open the page</a>, select all of it, copy it, and paste it here.</p>
+                        @if (Device is not null)
+                        {
+                            <p>If you can see the recipe yourself, open the page here in the app and import it from there.</p>
+                            <div><button type="button" class="btn pri" disabled="@_busy" @onclick="() => OpenHere(blocked)">Open the page</button></div>
+                            <p>You can also copy all of the page in your browser, and paste it here.</p>
+                        }
+                        else
+                        {
+                            <p>If you can see the recipe yourself, <a href="@blocked" target="_blank" rel="noopener noreferrer">open the page</a>, select all of it, copy it, and paste it here.</p>
+                        }
                         <label>The copied page<textarea rows="4" @ref="_copied" @bind="_copiedText"></textarea></label>
                     }
                     <div class="row">
                         @if (failed.Kind == SourceKinds.Website)
                         {
-                            <button type="button" class="btn pri" disabled="@_busy" @onclick="SendCopied">Read what I pasted</button>
+                            <button type="button" class="@(Device is null ? "btn pri" : "btn")" disabled="@_busy" @onclick="SendCopied">Read what I pasted</button>
                             <button type="button" class="btn" @onclick="@(() => StartOver("picture"))">Use a screenshot</button>
                         }
                         <button type="button" class="btn" disabled="@_busy" @onclick="Retry">Try again</button>
                         <button type="button" class="btn" disabled="@_busy" @onclick="@(() => StartOver(""))">Throw away</button>
                     </div>
+                    @if (failed.Kind == SourceKinds.Website && Device is null)
+                    {
+                        <ImportBookmark />
+                    }
                 </div>
             }
             else if (_import is not null)
@@ -279,6 +292,25 @@ else
         _copiedText = "";
         return sent;
     });
+
+    async Task OpenHere(string url)
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            if (await Device!.OpenPage(url) is { } page)
+            {
+                await ReadAgain(() => Api.ImportCopiedPage(Id, page));
+                return;
+            }
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+        _busy = false;
+    }
 
     async Task ReadAgain(Func<Task<ImportDraft>> start)
     {

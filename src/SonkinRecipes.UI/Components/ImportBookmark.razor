@@ -1,0 +1,28 @@
+@inject NavigationManager Navigation
+
+@* A bookmark that sends the page somebody is looking at, for sites that do not let the server in. Phones have no bar to drag it to. *@
+<div class="stack roomy">
+    <p>Some sites only let people in. For those, drag this button to your bookmarks bar, and click it there when you have the recipe open:</p>
+    <div><a class="btn quiet" href="@Script" @onclick="() => _clicked = true" @onclick:preventDefault>Import to Sonkin Recipes</a></div>
+    @if (_clicked)
+    {
+        <p role="status">It works from the bookmarks bar, so drag it there instead of clicking it here. If you do not see the bar, press Ctrl+Shift+B, or ⌘+Shift+B on a Mac.</p>
+    }
+</div>
+
+@code {
+    bool _clicked;
+
+    // It runs inside the other site, so it only answers this server, and only once.
+    string Script => "javascript:" + Uri.EscapeDataString($$"""
+        (() => {
+          const home = new URL({{System.Text.Json.JsonSerializer.Serialize(Navigation.BaseUri)}}), page = open(home + 'import/from-browser');
+          if (!page) return alert('Allow this site to open a new window, then try again.');
+          addEventListener('message', function answer(e) {
+            if (e.source !== page || e.origin !== home.origin || e.data !== 'sonkin-recipes-ready') return;
+            removeEventListener('message', answer);
+            page.postMessage({ address: location.href.split('#')[0], html: document.documentElement.outerHTML }, home.origin);
+          });
+        })()
+        """);
+}

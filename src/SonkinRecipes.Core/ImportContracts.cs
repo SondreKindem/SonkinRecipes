@@ -15,7 +15,8 @@ public sealed record TextImport(string Text);
 
 /// <summary>A page that somebody opened and copied themselves, because it does not let servers in.</summary>
 /// <param name="Html">Null when the clipboard only had text.</param>
-public sealed record CopiedPage(string? Html, string? Text);
+/// <param name="Url">Where it was opened, when that is known.</param>
+public sealed record CopiedPage(string? Html, string? Text = null, string? Url = null);
 
 /// <summary>An import on its way to becoming a recipe. Saving it turns it into one with the same id.</summary>
 public sealed record ImportDraft

@@ -49,8 +49,17 @@ public static class ImportEndpoints
         {
             var address = link.Url?.Trim() ?? "";
             if (!address.Contains("://")) address = $"https://{address}";
-            if (!RecipeRules.IsWebAddress(address) || !new Uri(address).Host.Contains('.')) return Problem("That does not look like a link to a web page.");
+            if (!IsPage(address)) return Problem("That does not look like a link to a web page.");
             return Started(await store.Add(SourceKinds.Website, new() { Url = address }, [], cancel), runner);
+        });
+
+        // A page that somebody has open in their browser, sent by the bookmark.
+        imports.MapPost("/page", async (CopiedPage page, ImportStore store, ImportRunner runner, CancellationToken cancel) =>
+        {
+            if (page.Url is null || !IsPage(page.Url)) return Problem("That does not look like a web page.");
+            if (Clean(page.Html) is not { } html) return Problem("The page is empty.");
+            if (html.Length > MaxPageLength) return Problem("This page is too large to import.");
+            return Started(await store.Add(SourceKinds.Website, new() { Url = page.Url }, [], cancel, page: html), runner);
         });
 
         imports.MapPost("/text", async (TextImport import, ImportStore store, ImportRunner runner, CancellationToken cancel) =>
@@ -107,6 +116,8 @@ public static class ImportEndpoints
             if (html?.Length > MaxPageLength || (html is null && text!.Length > MaxTextLength)) return Problem("This is too long for one recipe. Copy only the part with the recipe.");
             draft.Page = html;
             if (html is null) draft.Recipe.Source!.OriginalText = text;
+            // Somebody can have followed a link to another page before importing it.
+            if (page.Url is not null && IsPage(page.Url)) draft.Recipe.Source!.Url = page.Url;
             (draft.State, draft.Error) = (ImportStates.Working, null);
             await store.Update(draft, cancel);
             return Started(draft, runner);
@@ -249,6 +260,8 @@ public static class ImportEndpoints
         runner.Start(draft.Id);
         return Results.Accepted($"/api/imports/{draft.Id}", WithoutData(draft));
     }
+
+    static bool IsPage(string address) => RecipeRules.IsWebAddress(address) && new Uri(address).Host.Contains('.');
 
     static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
