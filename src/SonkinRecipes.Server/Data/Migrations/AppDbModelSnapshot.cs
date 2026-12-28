@@ -15,7 +15,7 @@ partial class AppDbModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228215204_PersonalWeeks";
+    public override string LastMigrationId => "20261228224118_Stars";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -131,6 +131,21 @@ partial class AppDbModelSnapshot : ModelSnapshot
                 b.ToTable("Settings");
             });
 
+        modelBuilder.Entity("SonkinRecipes.Server.Data.StarRow", b =>
+            {
+                b.Property<string>("UserId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("RecipeId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("UserId", "RecipeId");
+
+                b.HasIndex("RecipeId");
+
+                b.ToTable("Stars");
+            });
+
         modelBuilder.Entity("SonkinRecipes.Server.Data.UserRow", b =>
             {
                 b.Property<string>("Id")
@@ -206,6 +221,21 @@ partial class AppDbModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("SonkinRecipes.Server.Data.PhoneRow", b =>
             {
+                b.HasOne("SonkinRecipes.Server.Data.UserRow", null)
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("SonkinRecipes.Server.Data.StarRow", b =>
+            {
+                b.HasOne("SonkinRecipes.Server.Data.RecipeRow", null)
+                    .WithMany()
+                    .HasForeignKey("RecipeId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
                 b.HasOne("SonkinRecipes.Server.Data.UserRow", null)
                     .WithMany()
                     .HasForeignKey("UserId")

@@ -75,6 +75,10 @@ Websites often bring some tags along. More are suggested from the words of the r
 
 Choose several tags above the recipes to see only the ones that have all of them. **More tags** shows every tag. Press a tag on a recipe to find others like it. The search box looks in tags too, also when you plan a week.
 
+## Star your favourites
+
+Press the star on a recipe to mark it. Starred recipes come first in the list, in searches, and when you choose a dish for a week or menu. Your stars are your own, so nobody else's list changes.
+
 ## Connect Pocket ID
 
 The server works with any login provider that supports OpenID Connect. [Pocket ID](https://github.com/pocket-id/pocket-id) is the one it is tested with.

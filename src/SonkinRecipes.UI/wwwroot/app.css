@@ -142,10 +142,12 @@ html, body { height: 100%; margin: 0; }
 .search svg { position: absolute; left: 18px; top: 14px; pointer-events: none; }
 .app .search input { padding-left: 46px; border-radius: 26px; }
 .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.app .card { --size: 218px; --rim: 11px; display: flex; flex-direction: column; align-items: center; gap: 18px; min-height: 340px; padding: 26px 20px 22px; text-align: center; text-decoration: none; }
+.app .card { position: relative; --size: 218px; --rim: 11px; display: flex; flex-direction: column; align-items: center; gap: 18px; min-height: 340px; padding: 26px 20px 22px; text-align: center; text-decoration: none; }
 .card > span { width: 100%; }
 .card b { display: block; font-size: 25px; line-height: 1.12; letter-spacing: -.015em; overflow-wrap: anywhere; }
 .card .sm { display: block; margin-top: 4px; font-weight: 500; }
+.card .star { position: absolute; right: 16px; top: 16px; width: auto; }
+.card .star svg { width: 28px; height: 28px; }
 .app :is(.card, .slot, .mcard, .dish, .opt, .pill):hover:not(:disabled) :is(b, h2) { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .empty { --size: 180px; --rim: 9px; flex: 1; display: grid; gap: 16px; place-items: center; align-content: center; padding: 48px var(--side); text-align: center; }
 
@@ -376,6 +378,7 @@ details > :is(.form, .stack) { padding-top: 10px; }
 .modal .in > .choices:last-child { margin-bottom: -28px; }
 .choices, .choices + .btn { min-width: 0; }
 .app .opt { --size: 64px; --rim: 4px; display: grid; grid-template-columns: 64px 1fr; gap: 16px; align-items: center; width: 100%; min-height: 84px; padding: 8px 24px; text-decoration: none; overflow-wrap: anywhere; }
+.app .opt:has(.star) { grid-template-columns: 64px 1fr 20px; }
 .opt b { display: block; font-size: 20px; line-height: 1.15; }
 .opt .sm { display: block; font-weight: 500; }
 .days { display: grid; grid-template-columns: 1fr 1fr; margin: 0 -24px -28px; }
@@ -465,6 +468,8 @@ details > :is(.form, .stack) { padding-top: 10px; }
   .app .card { --size: 128px; --rim: 6px; gap: 14px; min-height: 240px; padding: 20px 10px 16px; }
   .card b { font-size: 19px; }
   .card .sm { font-size: 14px; }
+  .card .star { right: 10px; top: 10px; }
+  .card .star svg { width: 22px; height: 22px; }
 
   /* The top of a recipe is all plate, so it has its own way back instead of the bar above. */
   .app:has(.hero) .top { display: none; }
@@ -476,9 +481,10 @@ details > :is(.form, .stack) { padding-top: 10px; }
   .app .intro h1.medium { font-size: 44px; }
   .app .intro h1.small { font-size: 34px; }
   .hero .back { position: absolute; left: 12px; top: 12px; display: grid; place-items: center; width: 46px; height: 46px; margin: 0; border-radius: 50%; background: #fff; }
-  .app .hero.drawn .back { background: var(--ink); color: #fff; }
+  .app .hero.drawn :is(.back, .starring) { background: var(--ink); color: #fff; }
   .hero .back svg { display: block; }
   .hero .back span { display: none; }
+  .app .hero .starring { position: absolute; right: 12px; top: 12px; width: 46px; height: 46px; }
   .lead { font-size: 20px; }
   .wrap .lead { font-size: 18px; }
   .hero .facts { font-size: 16px; }

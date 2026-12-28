@@ -5,6 +5,7 @@ namespace SonkinRecipes.Server.Data;
 public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
 {
     public DbSet<RecipeRow> Recipes => Set<RecipeRow>();
+    public DbSet<StarRow> Stars => Set<StarRow>();
     public DbSet<MenuRow> Menus => Set<MenuRow>();
     public DbSet<WeekRow> Weeks => Set<WeekRow>();
     public DbSet<WeekShareRow> WeekShares => Set<WeekShareRow>();
@@ -20,6 +21,12 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.HasIndex(r => r.UpdatedAt);
             // Two people saving the same recipe at once must not silently overwrite each other.
             e.Property(r => r.UpdatedAt).IsConcurrencyToken();
+        });
+        model.Entity<StarRow>(e =>
+        {
+            e.HasKey(s => new { s.UserId, s.RecipeId });
+            e.HasOne<UserRow>().WithMany().HasForeignKey(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<RecipeRow>().WithMany().HasForeignKey(s => s.RecipeId).OnDelete(DeleteBehavior.Cascade);
         });
         model.Entity<UserRow>(e =>
         {
@@ -58,6 +65,13 @@ public sealed class RecipeRow
     /// <summary>Lower-case text of everything worth searching. SQLite itself only ignores case for a to z.</summary>
     public required string SearchText { get; set; }
     public DateTime UpdatedAt { get; set; }
+}
+
+/// <summary>A recipe that one person has starred. Recipes are shared, but stars are each person's own.</summary>
+public sealed class StarRow
+{
+    public required string UserId { get; set; }
+    public required string RecipeId { get; set; }
 }
 
 /// <summary>A menu, stored whole as JSON like recipes are.</summary>

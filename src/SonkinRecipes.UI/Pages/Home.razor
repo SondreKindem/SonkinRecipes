@@ -42,6 +42,7 @@
             <a @key="recipe.Id" class="card @Looks.Color(recipe.Color)" href="recipes/@recipe.Id">
                 <Plate Recipe="recipe" />
                 <span><b>@recipe.Title</b><span class="sm">@Words.Details(recipe)</span></span>
+                <StarMark Recipe="recipe" />
             </a>
         }
     </div>
