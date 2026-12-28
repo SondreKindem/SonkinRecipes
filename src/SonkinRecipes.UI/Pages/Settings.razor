@@ -33,6 +33,7 @@
     <div class="body form">
         @if (User.IsAdmin)
         {
+            <SiteSettingsForm />
             <ReadingSettingsForm />
         }
         @if (User.IsAdmin && _settings is { } s)

@@ -7,7 +7,7 @@
     @if (Session.Current is { User: { } user })
     {
         <header class="top">
-            <a class="brand" href="">Sonkin Recipes</a>
+            <a class="brand" href="">@Session.SiteName</a>
             <nav aria-label="Main">
                 <NavLink class="@OnRecipe" href="" Match="NavLinkMatch.All">Recipes</NavLink>
                 <NavLink href="week">Week</NavLink>
@@ -27,7 +27,7 @@
     }
     else
     {
-        <header class="top"><span class="brand">Sonkin Recipes</span></header>
+        <header class="top"><span class="brand">@Session.SiteName</span></header>
         <main>
             @if (_error is not null)
             {
