@@ -72,21 +72,26 @@ public sealed class PlanningStore(AppDb db, TimeProvider time)
         return true;
     }
 
-    /// <summary>A week that nobody has planned anything in is empty, and has no <see cref="WeekPlan.UpdatedAt"/>.</summary>
-    public async Task<WeekPlan> GetWeek(DateOnly start, CancellationToken cancel)
+    /// <summary>
+    /// A week that nobody has planned anything in is empty, and has no <see cref="WeekPlan.UpdatedAt"/>.
+    /// Returns null when the owner has not added this person.
+    /// </summary>
+    public async Task<WeekPlan?> GetWeek(string personId, string ownerId, DateOnly start, CancellationToken cancel)
     {
+        if (!await MayPlan(personId, ownerId, cancel)) return null;
         var id = IdOf(start);
-        return await db.Weeks.AsNoTracking().FirstOrDefaultAsync(w => w.Id == id, cancel) is { } row
+        return await db.Weeks.AsNoTracking().FirstOrDefaultAsync(w => w.OwnerId == ownerId && w.Id == id, cancel) is { } row
             ? Read<WeekPlan>(row.Json)
             : new WeekPlan { Id = id, StartDate = start };
     }
 
     /// <summary>Saves a week when its <see cref="WeekPlan.UpdatedAt"/> is the stored version, or null for a week that is not stored.</summary>
-    public async Task<(SaveOutcome Outcome, WeekPlan? Week)> SaveWeek(WeekPlan week, CancellationToken cancel)
+    public async Task<(SaveOutcome Outcome, WeekPlan? Week)> SaveWeek(string personId, string ownerId, WeekPlan week, CancellationToken cancel)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancel);
+        if (!await MayPlan(personId, ownerId, cancel)) return (SaveOutcome.NotFound, null);
         week.Id = IdOf(week.StartDate);
-        var row = await db.Weeks.FirstOrDefaultAsync(w => w.Id == week.Id, cancel);
+        var row = await db.Weeks.FirstOrDefaultAsync(w => w.OwnerId == ownerId && w.Id == week.Id, cancel);
         var stored = row is null ? null : Read<WeekPlan>(row.Json);
         if (week.UpdatedAt != stored?.UpdatedAt) return (SaveOutcome.Changed, null);
         var entries = week.Entries ?? [];
@@ -94,12 +99,42 @@ public sealed class PlanningStore(AppDb db, TimeProvider time)
 
         week.UpdatedAt = time.NowAfter(stored?.UpdatedAt);
         week.CreatedAt = stored?.CreatedAt ?? week.UpdatedAt;
-        if (row is null) db.Weeks.Add(row = new WeekRow { Id = week.Id, Json = "" });
+        if (row is null) db.Weeks.Add(row = new WeekRow { OwnerId = ownerId, Id = week.Id, Json = "" });
         row.Json = Write(week);
         await db.SaveChangesAsync(cancel);
         await transaction.CommitAsync(cancel);
         return (SaveOutcome.Saved, week);
     }
+
+    public async Task<WeekSharing> GetSharing(string personId, CancellationToken cancel)
+    {
+        var shares = await db.WeekShares.AsNoTracking().Where(s => s.OwnerId == personId || s.MemberId == personId).ToListAsync(cancel);
+        var members = shares.Where(s => s.OwnerId == personId).Select(s => s.MemberId).ToHashSet();
+        var owners = shares.Where(s => s.MemberId == personId).Select(s => s.OwnerId).ToHashSet();
+        var others = (await db.Users.AsNoTracking().Where(u => u.Id != personId).ToListAsync(cancel))
+            .OrderBy(u => u.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(u => u.Id)
+            .Select(u => (u.Id, Person: new WeekPerson(u.Id, u.Name, members.Contains(u.Id), u.PasswordHash is not null)))
+            .ToList();
+        return new(others.Select(o => o.Person).ToList(), others.Where(o => owners.Contains(o.Id)).Select(o => o.Person).ToList());
+    }
+
+    /// <summary>Lets someone see and change all of the owner's weeks. Returns false when there is nobody else with that id.</summary>
+    public async Task<bool> Share(string ownerId, string memberId, CancellationToken cancel)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancel);
+        if (ownerId == memberId || !await db.Users.AnyAsync(u => u.Id == memberId, cancel)) return false;
+        if (await db.WeekShares.AnyAsync(s => s.OwnerId == ownerId && s.MemberId == memberId, cancel)) return true;
+        db.WeekShares.Add(new() { OwnerId = ownerId, MemberId = memberId });
+        await db.SaveChangesAsync(cancel);
+        await transaction.CommitAsync(cancel);
+        return true;
+    }
+
+    public Task StopSharing(string ownerId, string memberId, CancellationToken cancel) =>
+        db.WeekShares.Where(s => s.OwnerId == ownerId && s.MemberId == memberId).ExecuteDeleteAsync(cancel);
+
+    async Task<bool> MayPlan(string personId, string ownerId, CancellationToken cancel) =>
+        personId == ownerId || await db.WeekShares.AnyAsync(s => s.OwnerId == ownerId && s.MemberId == personId, cancel);
 
     /// <summary>
     /// Puts a recipe's title in place of every link to it, so old plans can still be read.

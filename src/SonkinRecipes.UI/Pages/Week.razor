@@ -2,15 +2,20 @@
 @page "/week/{Day}"
 @using System.Globalization
 @inject RecipeApi Api
+@inject WeekChoice Choice
 
 <PageTitle>Week plan</PageTitle>
 @if (_error is not null)
 {
     <div class="wrap"><ErrorNote Message="@_error" /></div>
 }
+@if (Choice.Owners.Count > 0)
+{
+    <div class="wrap whose"><WeekOwners Disabled="_busy" OnChange="Reload" /></div>
+}
 @if (_week is { } week)
 {
-    <div class="wrap head">
+    <div class="wrap head weekhead">
         <div class="named">
             <h1>@week.Name</h1>
             <p>@week.Dates</p>
@@ -19,6 +24,10 @@
             @if (week.Start != WeekPlan.StartOf(Today))
             {
                 <a class="btn" href="week">This week</a>
+            }
+            @if (Choice.Sharing is not null)
+            {
+                <button type="button" class="btn share" @onclick="() => _sharing = true"><span>@ShareLabel</span></button>
             }
             <a class="round" href="@PlannedWeek.Link(week.Start.AddDays(-7))" aria-label="Previous week"><Icon Name="left" /></a>
             <a class="round" href="@PlannedWeek.Link(week.Start.AddDays(7))" aria-label="Next week"><Icon Name="right" /></a>
@@ -62,7 +71,11 @@
     </section>
 }
 
-@if (_picking is { } place)
+@if (_sharing)
+{
+    <ShareWeek OnClose="() => _sharing = false" OnLeave="Reload" />
+}
+else if (_picking is { } place)
 {
     <Dialog Title="@(place.Date is { } date ? $"{PlannedWeek.DayName(date)}, {PlannedWeek.MealName(place.Meal).ToLowerInvariant()}" : "Any day this week")" OnClose="() => _picking = null">
         <DishPicker Menus="true" OnPick="Pick" />
@@ -116,11 +129,20 @@ else if (_open is { } entry && _week is not null)
 
     PlannedWeek? _week;
     DateOnly _start;
+    string? _owner;
     Picking? _picking;
     PlannedMeal? _open;
     Moving? _moving;
     string? _error;
-    bool _busy;
+    bool _busy, _sharing, _asked;
+
+    /// <summary>Says who else can see the week, so nobody has to open the dialog to find out.</summary>
+    string ShareLabel => Choice.Owner is not null ? "Shared with you" : Choice.Sharing!.People.Where(p => p.Added).ToList() switch
+    {
+        [] => "Share",
+        [var one] => $"Shared with {one.Name}",
+        var several => $"Shared with {several.Count} people",
+    };
 
     protected override async Task OnParametersSetAsync()
     {
@@ -131,20 +153,42 @@ else if (_open is { } entry && _week is not null)
         (_picking, _open) = (null, null);
         try
         {
-            await Show(await Api.GetWeek(start));
+            if (!_asked) await Choice.Load();
+            _asked = true;
+            await Get();
             _error = null;
         }
         catch (ApiException e)
         {
-            _error = e.Message;
+            Fail(e);
         }
     }
 
-    async Task Show(WeekPlan plan)
+    void Fail(ApiException e)
+    {
+        _error = e.Message;
+        // The owner has removed this person, so the week should not stay on the screen.
+        if (e.Status == System.Net.HttpStatusCode.NotFound) (_week, _picking, _open, _moving) = (null, null, null, null);
+    }
+
+    async Task Get()
+    {
+        _owner = Choice.Owner?.Id;
+        await Show(await Api.GetWeek(_start, _owner), _owner);
+    }
+
+    /// <summary>Shows the weeks of the person who is chosen now, or nothing if that fails, so that nobody plans in the wrong ones.</summary>
+    Task Reload()
+    {
+        (_week, _picking, _open, _moving, _sharing) = (null, null, null, null, false);
+        return Try(Get);
+    }
+
+    async Task Show(WeekPlan plan, string? owner)
     {
         var week = await PlannedWeek.Load(Api, plan);
-        // The person can have gone on to another week in the meantime.
-        if (week.Start == _start) _week = week;
+        // The person can have gone on to another week, or to someone else's, in the meantime.
+        if (week.Start == _start && owner == _owner) _week = week;
     }
 
     /// <summary>Shows a place in the week with what is planned there.</summary>
@@ -242,7 +286,7 @@ else if (_open is { } entry && _week is not null)
             if (entries.IndexOf(entry) is >= 0 and var index) entries[index] = changed;
         });
         // Still open, but only if it is still there.
-        if (_open is not null) _open = _week!.Entries.Contains(changed) ? changed : null;
+        if (_open is not null) _open = _week?.Entries.Contains(changed) == true ? changed : null;
     }
 
     async Task Remove(PlannedMeal entry)
@@ -272,12 +316,16 @@ else if (_open is { } entry && _week is not null)
         {
             // Added first, so if the second half fails it is there twice instead of being lost.
             await Change(entries => entries.Add(moved));
-            if (_error is null) await Try(() => Api.ChangeWeek(from, entries => entries.Remove(entry)));
+            if (_error is null) await Try(() => Api.ChangeWeek(from, entries => entries.Remove(entry), _owner));
         }
         if (_error is null) _moving = null;
     }
 
-    Task Change(Action<List<PlannedMeal>> change) => Try(async () => await Show(await Api.ChangeWeek(_start, change)));
+    Task Change(Action<List<PlannedMeal>> change) => Try(async () =>
+    {
+        var owner = _owner;
+        await Show(await Api.ChangeWeek(_start, change, owner), owner);
+    });
 
     async Task Try(Func<Task> action)
     {
@@ -289,7 +337,7 @@ else if (_open is { } entry && _week is not null)
         }
         catch (ApiException e)
         {
-            _error = e.Message;
+            Fail(e);
         }
         _busy = false;
     }

@@ -311,6 +311,11 @@ details > :is(.form, .stack) { padding-top: 10px; }
 .cut i:nth-child(3) { right: -5px; bottom: -5px; rotate: 180deg; }
 .cut i:nth-child(4) { left: -5px; bottom: -5px; rotate: 270deg; }
 
+.app .whose { padding-bottom: 0; }
+.share { max-width: 320px; }
+.share span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modal .pill { background: var(--light); }
+
 /* Week. On a wide screen each meal is a row across the days, below its name. */
 .app .meal { padding: 14px var(--side) 8px; font-size: 18px; font-weight: 700; letter-spacing: 0; }
 .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
@@ -445,6 +450,11 @@ details > :is(.form, .stack) { padding-top: 10px; }
   .wrap { gap: 20px; padding: 16px 16px 36px; }
   .app .wrap.head { padding: 12px 16px 14px; }
   .named { display: grid; font-size: 17px; }
+  .app .weekhead { flex-wrap: wrap; }
+  .weekhead > * { flex: 1 0 100%; }
+  .weekhead .row { flex-wrap: nowrap; }
+  .weekhead .row > * { flex: none; }
+  .app .weekhead .share { flex: 0 1 auto; margin-right: auto; padding: 6px 16px; }
   .app .slot { gap: 10px; padding-right: 6px; }
   .finder { gap: 8px; padding: 4px 16px 14px; }
   .chips { flex-wrap: nowrap; margin: 0 -16px; padding: 3px 8px; overflow-x: auto; scrollbar-width: none; }

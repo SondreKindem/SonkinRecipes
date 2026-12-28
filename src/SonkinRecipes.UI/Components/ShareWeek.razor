@@ -1,0 +1,75 @@
+@inject RecipeApi Api
+@inject WeekChoice Choice
+
+@* Chooses who else can plan in the person's own weeks, or leaves those of someone else. *@
+@if (Choice.Owner is { } owner)
+{
+    <Dialog Title="@($"{Words.Whose(owner, Choice.Owners)} weeks")" OnClose="OnClose">
+        <ErrorNote Message="@_error" />
+        <p>@owner.Name has added you, so you can see and change all of these weeks.</p>
+        <button type="button" class="btn remove" disabled="@_busy" @onclick="() => Leave(owner)">Leave these weeks</button>
+    </Dialog>
+}
+else if (Choice.Sharing is { } sharing)
+{
+    <Dialog Title="Share your weeks" OnClose="OnClose">
+        <ErrorNote Message="@_error" />
+        @if (sharing.People.Count == 0)
+        {
+            <p>Nobody else has an account on this server yet. People get one the first time they sign in through your login provider.</p>
+        }
+        else
+        {
+            <p>People you add can see and change all of your weeks. Nobody else can see them.</p>
+            <ul class="pills">
+                @foreach (var person in sharing.People)
+                {
+                    var name = Words.NameOf(person, sharing.People);
+                    <li class="pill" @key="person.Id">
+                        <span><b>@name</b>@(person.Added ? "Plans with you" : "")</span>
+                        <button type="button" class="btn @(person.Added ? "quiet" : "")" disabled="@_busy" aria-label="@(person.Added ? "Remove" : "Add") @name" @onclick="() => Set(person)">@(person.Added ? "Remove" : "Add")</button>
+                    </li>
+                }
+            </ul>
+        }
+    </Dialog>
+}
+
+@code {
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>Raised after the person has left someone's weeks, and is back at their own.</summary>
+    [Parameter] public EventCallback OnLeave { get; set; }
+
+    string? _error;
+    bool _busy;
+
+    Task Set(WeekPerson person) => Try(async () =>
+    {
+        await (person.Added ? Api.StopSharingWeeks(person.Id) : Api.ShareWeeks(person.Id));
+        await Choice.Load();
+    });
+
+    Task Leave(WeekPerson owner) => Try(async () =>
+    {
+        await Api.LeaveWeeks(owner.Id);
+        await Choice.Choose(null);
+        await Choice.Load();
+        await OnLeave.InvokeAsync();
+    });
+
+    async Task Try(Func<Task> action)
+    {
+        _busy = true;
+        try
+        {
+            await action();
+            _error = null;
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+        _busy = false;
+    }
+}

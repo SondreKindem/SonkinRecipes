@@ -25,5 +25,12 @@ public static class Words
     public static string Details(RecipeSummary recipe) =>
         Minutes(recipe.Minutes) ?? (recipe.DescriptionOnly ? "Description" : recipe.Servings is { } servings ? Servings(servings) : "Ingredients and steps");
 
+    /// <summary>A person's name. Two accounts can have the same one, and then this says which of them has the password.</summary>
+    public static string NameOf(WeekPerson person, IEnumerable<WeekPerson> among) =>
+        person.HasPassword && among.Any(p => p.Id != person.Id && p.Name == person.Name) ? $"{person.Name} (password account)" : person.Name;
+
+    /// <summary>Such as "Kari's".</summary>
+    public static string Whose(WeekPerson person, IEnumerable<WeekPerson> among) => $"{NameOf(person, among)}'s";
+
     public static string Dishes(MenuSummary menu) => menu.Dishes.Count == 0 ? "No dishes yet" : string.Join(", ", menu.Dishes);
 }

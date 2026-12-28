@@ -1,9 +1,11 @@
 @inject RecipeApi Api
+@inject WeekChoice Choice
 @inject NavigationManager Navigation
 
 @* Chooses a day and meal for something, and then shows that week. *@
 <Dialog Title="Add to week" OnClose="OnClose">
     <ErrorNote Message="@_error" />
+    <WeekOwners Disabled="_busy" OnChange="() => Load(_start)" />
     @if (_week is { } week)
     {
         <div class="row between">
@@ -36,21 +38,39 @@
     [Parameter] public EventCallback OnClose { get; set; }
 
     PlannedWeek? _week;
+    DateOnly _start = WeekPlan.StartOf(DateOnly.FromDateTime(DateTime.Today));
     string? _error;
     bool _busy;
 
-    protected override Task OnInitializedAsync() => Load(WeekPlan.StartOf(DateOnly.FromDateTime(DateTime.Today)));
-
-    async Task Load(DateOnly start)
+    protected override async Task OnInitializedAsync()
     {
         _busy = true;
         try
         {
-            _week = await PlannedWeek.Load(Api, await Api.GetWeek(start));
+            await Choice.Load();
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+            _busy = false;
+            return;
+        }
+        await Load(_start);
+    }
+
+    async Task Load(DateOnly start)
+    {
+        _busy = true;
+        _start = start;
+        try
+        {
+            _week = await PlannedWeek.Load(Api, await Api.GetWeek(start, Choice.Owner?.Id));
             _error = null;
         }
         catch (ApiException e)
         {
+            // The week on the screen can be another person's, so nothing may be added to it.
+            _week = null;
             _error = e.Message;
         }
         _busy = false;
@@ -61,7 +81,7 @@
         _busy = true;
         try
         {
-            await Api.ChangeWeek(_week!.Start, entries => entries.Add(Entry with { Date = day, Meal = meal }));
+            await Api.ChangeWeek(_week!.Start, entries => entries.Add(Entry with { Date = day, Meal = meal }), Choice.Owner?.Id);
             Navigation.NavigateTo(PlannedWeek.Link(_week.Start));
         }
         catch (ApiException e)

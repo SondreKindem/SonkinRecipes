@@ -62,25 +62,44 @@ public sealed class RecipeApi(HttpClient http)
     public Task<Menu> UpdateMenu(Menu menu) => Read<Menu>(HttpMethod.Put, MenuPath(menu.Id), Json(menu));
     public Task DeleteMenu(string id) => Send(HttpMethod.Delete, MenuPath(id));
 
-    public Task<WeekPlan> GetWeek(DateOnly start) => Read<WeekPlan>(HttpMethod.Get, WeekPath(start));
+    /// <summary>Returns null when the server is too old to know about sharing.</summary>
+    public Task<WeekSharing?> GetWeekSharing() => ReadIfThere<WeekSharing>("api/week-sharing");
+    public Task ShareWeeks(string personId) => Send(HttpMethod.Put, $"api/week-sharing/people/{Uri.EscapeDataString(personId)}");
+    public Task StopSharingWeeks(string personId) => Send(HttpMethod.Delete, $"api/week-sharing/people/{Uri.EscapeDataString(personId)}");
+    public Task LeaveWeeks(string ownerId) => Send(HttpMethod.Delete, $"api/week-sharing/owners/{Uri.EscapeDataString(ownerId)}");
+
+    /// <param name="owner">The id of someone who has added this person to their weeks. Null for the person's own.</param>
+    public Task<WeekPlan> GetWeek(DateOnly start, string? owner = null) => Week(HttpMethod.Get, start, owner);
 
     /// <summary>
     /// Makes one change to a week and returns the week as it is afterwards. The change is made to the newest version,
     /// and once more if someone else saved in between, so it must not depend on what was on the screen.
     /// </summary>
-    public async Task<WeekPlan> ChangeWeek(DateOnly start, Action<List<PlannedMeal>> change)
+    public async Task<WeekPlan> ChangeWeek(DateOnly start, Action<List<PlannedMeal>> change, string? owner = null)
     {
         for (var attempt = 1; ; attempt++)
         {
-            var week = await GetWeek(start);
+            var week = await GetWeek(start, owner);
             change(week.Entries ??= []);
             try
             {
-                return await Read<WeekPlan>(HttpMethod.Put, WeekPath(start), Json(week));
+                return await Week(HttpMethod.Put, start, owner, Json(week));
             }
             catch (ApiException e) when (e.Status == HttpStatusCode.Conflict && attempt < 4)
             {
             }
+        }
+    }
+
+    async Task<WeekPlan> Week(HttpMethod method, DateOnly start, string? owner, HttpContent? content = null)
+    {
+        try
+        {
+            return await Read<WeekPlan>(method, $"api/weeks/{start:O}" + (owner is null ? "" : $"?of={Uri.EscapeDataString(owner)}"), content);
+        }
+        catch (ApiException e) when (e.Status == HttpStatusCode.NotFound && owner is not null)
+        {
+            throw new ApiException("These weeks are no longer shared with you.", e.Status);
         }
     }
 
@@ -120,8 +139,6 @@ public sealed class RecipeApi(HttpClient http)
     public Task RemoveBuiltInModel(string id) => Send(HttpMethod.Delete, $"api/settings/reading/models/{Uri.EscapeDataString(id)}");
 
     static string MenuPath(string id) => $"api/menus/{Uri.EscapeDataString(id)}";
-
-    static string WeekPath(DateOnly start) => $"api/weeks/{start:O}";
 
     static string ImportPath(string id) => $"api/imports/{Uri.EscapeDataString(id)}";
 

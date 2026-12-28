@@ -2,7 +2,7 @@
 
 A self-hosted home for your recipes. One household shares one collection, and a recipe can be anything from a full list of ingredients and steps to a single sentence.
 
-You can add, edit, read, search and tag recipes in the browser, and import them from websites, photos, screenshots and text. You can also put dishes together into menus and plan your weeks. It needs a browser from the middle of 2025 or newer. There is an Android app that connects to your server.
+You can add, edit, read, search and tag recipes in the browser, and import them from websites, photos, screenshots and text. You can also put dishes together into menus and plan your weeks, alone or together. It needs a browser from the middle of 2025 or newer. There is an Android app that connects to your server.
 
 ## Run it
 
@@ -100,7 +100,11 @@ If you keep password sign-in on, use a long password that you use nowhere else, 
 
 A **menu** is the dishes for one meal, such as a starter, a main and a dessert. It goes into the week as one thing, and you can use it again.
 
-Everyone in the household sees the same plan, and can change it at the same time. If a recipe or menu is deleted, its name stays in the plans it was used in.
+Your weeks are your own, and nobody else can see them until you add them. Press **Share** to choose who plans with you. They can see and change all of your weeks, and you can plan at the same time. They get a button that switches between their own weeks and yours, and can leave again whenever they like. Recipes and menus are still shared by the whole household.
+
+Before weeks were personal, everyone had one plan together. When the server is updated, each account gets its own copy of that plan.
+
+If a recipe or menu is deleted, its name stays in the plans it was used in.
 
 ## Use the Android app
 
