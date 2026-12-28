@@ -69,7 +69,18 @@ Everyone the provider lets in gets an account the first time they sign in. Two o
 - **Only let in this group** turns everyone else away. Set this if your provider is open to people outside your household.
 - **Admins are in this group** decides who can change the settings here.
 
-Once you have signed in through the provider as an admin, you can turn password sign-in off. If the provider later breaks, start the server with `ForcePasswordSignIn=true` to get back in with the first admin's password.
+### Turn off password sign-in
+
+Password sign-in stays on after you connect a provider, as a way in if the provider is down. It has no second step, so the admin account is only as safe as its password. Once Pocket ID works, it is best to turn passwords off:
+
+1. In Pocket ID, put yourself in a group for admins.
+2. Enter that group under **Admins are in this group** in **Settings**, and save. Without it, your Pocket ID account does not become an admin.
+3. Under **Settings**, sign out any phones that were connected with the password account. Then sign out of that account in every browser that uses it. Turning passwords off does not do this for you: a browser stays signed in until it has gone unused for 30 days, and a phone for 90.
+4. Sign in through Pocket ID, untick **Allow signing in with a password**, and save. The server only accepts this from an admin who signed in through the provider, so you cannot lock yourself out by accident.
+
+The server then refuses passwords. Keep the first admin's password somewhere safe, such as a password manager, because you need it if the provider breaks. To get back in, set `ForcePasswordSignIn=true` in the [settings for the container](#settings-for-the-container) and restart the server. Remove it again when the provider works.
+
+If you keep password sign-in on, use a long password that you use nowhere else, and [use HTTPS](#use-https). The server allows 10 attempts a minute from each address. Behind a reverse proxy everyone counts as one address, so they share that limit.
 
 ## Plan your weeks
 
