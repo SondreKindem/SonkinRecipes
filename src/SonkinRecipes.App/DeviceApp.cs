@@ -14,6 +14,17 @@ public sealed class DeviceApp(ServerConnection connection, ILogger<DeviceApp> lo
     /// <summary>The same limit as for pictures chosen in a browser. They become smaller once the recipe is cut out.</summary>
     public const int LongestSide = 4000;
 
+#if EMULATOR
+    // The app's test has a GitHub of its own.
+    const string Releases = "http://10.0.2.2:8091/latest";
+#else
+    const string Releases = AppReleases.Latest;
+#endif
+
+    static readonly string UpdateFolder = Path.Combine(FileSystem.CacheDirectory, "updates");
+
+    // Not the connection's client, so GitHub never sees the sign-in to the server.
+    readonly AppReleases _releases = new(new HttpClient { Timeout = Timeout.InfiniteTimeSpan }, Releases);
     SharedRecipe? _shared;
 
     public event Action? Shared;
@@ -114,6 +125,36 @@ public sealed class DeviceApp(ServerConnection connection, ILogger<DeviceApp> lo
         {
             logger.LogWarning(e, "Taking a photo failed.");
             throw new ApiException("The camera did not give a photo. You can take one with the camera app and share it here.");
+        }
+    }
+
+    public string Version => AppInfo.VersionString;
+
+    public async Task<AppRelease?> FindUpdate(CancellationToken cancel)
+    {
+        var release = await _releases.FindNewer(Version, cancel);
+        // What was downloaded has been installed by now.
+        if (release is null && Directory.Exists(UpdateFolder)) Directory.Delete(UpdateFolder, recursive: true);
+        return release;
+    }
+
+    public async Task Update(AppRelease release, Action<long> downloaded, CancellationToken cancel)
+    {
+        Directory.CreateDirectory(UpdateFolder);
+        var file = Path.Combine(UpdateFolder, $"sonkin-recipes-{release.Version}.apk");
+        foreach (var old in Directory.GetFiles(UpdateFolder))
+            if (old != file) File.Delete(old);
+        // Away from the screen's thread, since adding up the file takes some work.
+        await Task.Run(() => _releases.Download(release, file, downloaded, cancel), cancel);
+        try
+        {
+            // Android checks that it is signed with the same key as this app.
+            await MainThread.InvokeOnMainThreadAsync(() => Launcher.OpenAsync(new OpenFileRequest("Update", new ReadOnlyFile(file, "application/vnd.android.package-archive"))));
+        }
+        catch (Exception e)
+        {
+            logger.LogWarning(e, "The update could not be opened.");
+            throw new ApiException("Android could not open the update. You can download it from GitHub instead.");
         }
     }
 }

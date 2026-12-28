@@ -21,6 +21,10 @@
             }
         </ul>
         <PhoneList CanConnect="Device is null" />
+        @if (Device is not null)
+        {
+            <AppUpdate Device="Device" />
+        }
         @if (!User.IsAdmin || _settings is null)
         {
             <ErrorNote Message="@_error" />

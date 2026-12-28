@@ -111,6 +111,8 @@ The app shows the recipes on your server, and other apps can share links, photos
 
 Each phone has a sign-in of its own. You can see your phones under **Settings** and sign one out if you lose it. A phone that has not been used for 90 days has to sign in again.
 
+To update the app, open **Settings** in it and press **Check for updates**. It downloads the latest release from GitHub, and Android asks before installing it. The first time, Android also asks you to allow installing apps from Sonkin Recipes. The app only contacts GitHub when you press the button.
+
 The app reads the text in photos on the phone itself, unless you have chosen an AI model for that. If the phone cannot do it, the server does.
 
 ## Use HTTPS
@@ -167,7 +169,7 @@ dotnet build src/SonkinRecipes.App -t:InstallAndroidDependencies -p:AcceptAndroi
 dotnet publish src/SonkinRecipes.App -c Release -p:AndroidSdkDirectory=$HOME/android-sdk -p:JavaSdkDirectory=$HOME/android-jdk
 ```
 
-The file to install ends in `-Signed.apk`, under `src/SonkinRecipes.App/bin/Release/net11.0-android/publish`. It is signed with a key that was made on your computer. Android only installs an update that is signed with the same key, so [use a key of your own](https://learn.microsoft.com/dotnet/maui/android/deployment/publish-cli) if you build on more than one computer. Release files are for arm64 phones. Add `-p:ForEmulator=true` to run one on an emulator too.
+The file to install ends in `-Signed.apk`, under `src/SonkinRecipes.App/bin/Release/net11.0-android/publish`. It is signed with a key that was made on your computer. Android only installs an update that is signed with the same key. An app you built yourself can therefore not update itself to a release from GitHub, and you should [use a key of your own](https://learn.microsoft.com/dotnet/maui/android/deployment/publish-cli) if you build on more than one computer. Release files are for arm64 phones. Add `-p:ForEmulator=true` to run one on an emulator too.
 
 ### Make a release
 
