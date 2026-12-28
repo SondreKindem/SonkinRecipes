@@ -86,7 +86,7 @@
     </section>
 }
 @Picture
-<label>Tags<input type="text" placeholder="Dinner, Quick" @bind="d.Tags" /></label>
+<TagField Draft="d" OnChange="OnChange" />
 <details open="@d.HasDetails">
     <summary>More details</summary>
     <div class="form">

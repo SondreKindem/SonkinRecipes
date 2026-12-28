@@ -71,4 +71,20 @@ public class RecipeDraftTests
         Assert.Equal(2.5m, recipe.Servings);
         Assert.Equal(["Total minutes must be a number."], errors);
     }
+
+    [Fact]
+    public void Typed_tags_can_be_any_words_and_take_the_spelling_already_in_use()
+    {
+        var draft = new RecipeDraft(new() { Title = "Stew", Tags = ["Dinner"] }) { TagText = " slow cooker, grandma's best!, dinner,," };
+        draft.AddTypedTags(["Slow cooker"]);
+        Assert.Equal(["Dinner", "Slow cooker", "grandma's best!"], draft.Tags);
+        Assert.Equal("", draft.TagText);
+    }
+
+    [Fact]
+    public void A_tag_that_was_typed_but_not_added_is_saved_too()
+    {
+        var draft = new RecipeDraft(new() { Title = "Stew", Tags = ["Dinner"] }) { TagText = "Lamb" };
+        Assert.Equal(["Dinner", "Lamb"], draft.Build().Recipe.Tags!);
+    }
 }

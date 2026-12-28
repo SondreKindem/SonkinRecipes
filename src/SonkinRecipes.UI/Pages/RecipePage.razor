@@ -1,6 +1,7 @@
 @page "/recipes/{Id}"
 @inject RecipeApi Api
 @inject NavigationManager Navigation
+@inject RecipeFilter Filter
 
 <PageTitle>@(_recipe?.Title ?? "Recipe")</PageTitle>
 @if (_missing)
@@ -19,13 +20,13 @@ else
         <section class="hero @(r.Cover() is null ? "drawn" : "") @Looks.Color(r.Color)">
             <Plate Url="@(r.Cover() is { } cover ? Api.ImageUrl(r.Id, cover.Id) : null)" Tags="r.Tags" />
             <div class="intro">
-                <a class="back" href="" aria-label="Back to recipes"><Icon Name="left" /><span>Recipes</span></a>
+                <a class="back" href="@Filter.LastAddress" aria-label="Back to recipes"><Icon Name="left" /><span>Recipes</span></a>
                 <h1 class="@Looks.TitleSize(r.Title)">@r.Title</h1>
                 @if (r.HasStructure() && r.Description is not null && !IntroIsLong)
                 {
                     <div class="lead md">@MarkdownText.ToHtml(r.Description)</div>
                 }
-                @if (Facts != "" || SourceName is not null || r.Tags is not null)
+                @if (Facts != "" || SourceName is not null)
                 {
                     <p class="facts">
                         @Facts
@@ -36,8 +37,16 @@ else
                                 else
                                 {@from}.</span>
                         }
-                        @(r.Tags is { } tags ? $" {string.Join(", ", tags)}." : "")
                     </p>
+                }
+                @if (r.Tags is { } tags)
+                {
+                    <div class="row tags" role="group" aria-label="Tags">
+                        @foreach (var tag in tags)
+                        {
+                            <a class="tag" href="@RecipeFilter.AddressOf(tag)">@tag</a>
+                        }
+                    </div>
                 }
                 <div class="row acts">
                     @if (r.Servings is not null && CanScale)

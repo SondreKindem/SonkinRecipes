@@ -1,20 +1,30 @@
 @page "/"
 @inject RecipeApi Api
+@inject NavigationManager Navigation
+@inject RecipeFilter Filter
 
 <PageTitle>Recipes</PageTitle>
 <h1 class="unseen">Recipes</h1>
 <div class="finder">
-    @if (_filters.Count > 0)
+    @if (_tags.Count > 0 || _mixed || IsFiltered)
     {
-        <div class="chips">
-            <button type="button" class="chip" aria-pressed="@Pressed(_filter is null)" @onclick="() => _filter = null">All</button>
-            @foreach (var filter in _filters)
+        <div class="chips" role="group" aria-label="Show recipes with">
+            <button type="button" class="chip" aria-pressed="@Pressed(!IsFiltered)" @onclick="() => Go(_search, [], false)">All</button>
+            @foreach (var tag in Chips)
             {
-                <button type="button" class="chip" aria-pressed="@Pressed(filter == _filter)" @onclick="() => _filter = filter">@filter.Label</button>
+                <button @key="tag" type="button" class="chip" aria-pressed="@Pressed(IsChosen(tag))" @onclick="() => Toggle(tag)">@tag</button>
+            }
+            @if (_mixed || _descriptions)
+            {
+                <button type="button" class="chip" aria-pressed="@Pressed(_descriptions)" @onclick="() => Go(_search, _chosen, !_descriptions)">Descriptions</button>
+            }
+            @if (_tags.Count > MaxChips)
+            {
+                <button type="button" class="chip more" @onclick="() => (_choosing, _find) = (true, string.Empty)">More tags</button>
             }
         </div>
     }
-    <SearchBox Value="@_search" ValueChanged="Search" />
+    <SearchBox Value="@_search" ValueChanged="search => Go(search, _chosen, _descriptions)" />
 </div>
 @if (_error is not null)
 {
@@ -27,7 +37,7 @@
 @if (_recipes is not null)
 {
     <div class="grid">
-        @foreach (var recipe in Shown)
+        @foreach (var recipe in _shown)
         {
             <a @key="recipe.Id" class="card @Looks.Color(recipe.Color)" href="recipes/@recipe.Id">
                 <Plate Recipe="recipe" />
@@ -35,9 +45,9 @@
             </a>
         }
     </div>
-    @if (!Shown.Any())
+    @if (_shown.Count == 0)
     {
-        @if (_search == "" && _filter is null)
+        @if (_search == "" && !IsFiltered)
         {
             <div class="empty on butter">
                 <Plate Drawing="other" />
@@ -48,50 +58,89 @@
         }
         else
         {
-            <div class="wrap"><p>No recipes match. Try another word, or <button type="button" class="txt" @onclick="ShowAll">show all recipes</button>.</p></div>
+            <div class="wrap"><p>No recipes match. Try another word, or <button type="button" class="txt" @onclick="() => Go(string.Empty, [], false)">show all recipes</button>.</p></div>
         }
     }
 }
 
-@code {
-    const int MaxTagFilters = 12;
+@if (_choosing)
+{
+    <Dialog Title="All tags" OnClose="() => _choosing = false">
+        <div class="search">
+            <Icon Name="search" />
+            <input type="search" aria-label="Find a tag" placeholder="Find a tag" @bind="_find" @bind:event="oninput" />
+        </div>
+        <div class="row tags">
+            @foreach (var tag in Findable)
+            {
+                <button @key="tag.Name" type="button" class="tag" aria-pressed="@Pressed(IsChosen(tag.Name))" @onclick="() => Toggle(tag.Name)">@tag.Name <span class="count">@tag.Count</span></button>
+            }
+        </div>
+        @if (Findable.Count == 0)
+        {
+            <p>No tags match.</p>
+        }
+        <button type="button" class="btn pri" @onclick="() => _choosing = false">@(_shown.Count == 1 ? "Show 1 recipe" : $"Show {_shown.Count} recipes")</button>
+    </Dialog>
+}
 
-    sealed record Filter(string Label, Func<RecipeSummary, bool> Matches);
+@code {
+    const int MaxChips = 12;
+
+    // What the list is narrowed down to is in the address, so that it is still there on the way back from a recipe.
+    [SupplyParameterFromQuery(Name = "q")] public string? SearchInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "tag")] public string[]? TagsInAddress { get; set; }
+    [SupplyParameterFromQuery(Name = "descriptions")] public bool? DescriptionsInAddress { get; set; }
 
     List<RecipeSummary>? _recipes;
-    List<Filter> _filters = [];
-    Filter? _filter;
-    string _search = "";
+    string? _loaded;
+    string _search = "", _find = "";
+    List<string> _chosen = [];
+    bool _descriptions, _choosing;
     string? _error;
     int _waiting;
 
-    IEnumerable<RecipeSummary> Shown => _filter is null ? _recipes! : _recipes!.Where(_filter.Matches);
+    /// <summary>The recipes that fit the search and everything chosen.</summary>
+    List<RecipeSummary> _shown = [];
 
-    protected override async Task OnInitializedAsync()
+    /// <summary>The tags of the recipes shown, with how many have each. Choosing one of them always leaves something to show.</summary>
+    List<(string Name, int Count)> _tags = [];
+
+    /// <summary>Whether there are descriptions among other recipes, so that it helps to show only those.</summary>
+    bool _mixed;
+
+    bool IsFiltered => _chosen.Count > 0 || _descriptions;
+
+    IEnumerable<string> Chips => _chosen.Concat(_tags.Select(t => t.Name).Where(t => !IsChosen(t)).Take(Math.Max(0, MaxChips - _chosen.Count)));
+
+    List<(string Name, int Count)> Findable => _tags.Where(t => t.Name.Contains(_find.Trim(), StringComparison.CurrentCultureIgnoreCase)).ToList();
+
+    async Task CountWaiting()
     {
-        await Load();
-        _filters = (_recipes ?? [])
-            .SelectMany(r => r.Tags)
-            .GroupBy(t => t, StringComparer.CurrentCultureIgnoreCase)
-            .OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase)
-            .Take(MaxTagFilters)
-            .Select(g => new Filter(g.Key, r => r.Tags.Contains(g.Key, StringComparer.CurrentCultureIgnoreCase)))
-            .ToList();
-        if (_recipes is not null && _recipes.Any(r => r.DescriptionOnly) && _recipes.Any(r => !r.DescriptionOnly))
-            _filters.Add(new("Descriptions", r => r.DescriptionOnly));
         try
         {
             _waiting = (await Api.ListImports()).Count;
         }
         catch (ApiException)
         {
-            // Loading the recipes has already said what is wrong.
+            // Loading the recipes says what is wrong.
         }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _search = SearchInAddress ?? "";
+        _chosen = (TagsInAddress ?? []).Where(t => !string.IsNullOrWhiteSpace(t)).Distinct(StringComparer.CurrentCultureIgnoreCase).ToList();
+        _descriptions = DescriptionsInAddress == true;
+        Filter.LastAddress = RecipeFilter.AddressOf(_search, _chosen, _descriptions);
+        Narrow();
+        if (_loaded is null) await Task.WhenAll(Load(), CountWaiting());
+        else if (_loaded != _search) await Load();
     }
 
     async Task Load()
     {
-        var search = _search;
+        var search = _loaded = _search;
         try
         {
             var found = await Api.List(search);
@@ -99,6 +148,7 @@
             if (search != _search) return;
             _recipes = found;
             _error = null;
+            Narrow();
         }
         catch (ApiException e)
         {
@@ -106,18 +156,20 @@
         }
     }
 
-    Task Search(string search)
+    void Narrow()
     {
-        _search = search;
-        return Load();
+        var tagged = (_recipes ?? []).Where(r => TagList.HasAll(r, _chosen)).ToList();
+        _mixed = tagged.Any(r => r.DescriptionOnly) && tagged.Any(r => !r.DescriptionOnly);
+        _shown = _descriptions ? tagged.Where(r => r.DescriptionOnly).ToList() : tagged;
+        _tags = TagList.Count(_shown, _recipes);
     }
 
-    Task ShowAll()
-    {
-        _search = "";
-        _filter = null;
-        return Load();
-    }
+    bool IsChosen(string tag) => TagList.Contains(_chosen, tag);
+
+    void Toggle(string tag) => Go(_search, IsChosen(tag) ? _chosen.Where(t => !TagList.Contains([t], tag)) : _chosen.Append(tag), _descriptions);
+
+    void Go(string search, IEnumerable<string> tags, bool descriptions) =>
+        Navigation.NavigateTo(RecipeFilter.AddressOf(search, tags, descriptions), replace: true);
 
     static string Pressed(bool on) => on ? "true" : "false";
 }

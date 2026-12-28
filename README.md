@@ -55,6 +55,12 @@ The AI model inside this server reads photos of books much better than the text 
 
 For Ollama, the address looks like `http://192.168.1.20:11434/v1`. Give the model a context of at least 8192 tokens, for example with `OLLAMA_CONTEXT_LENGTH=8192`, since pictures take up a lot of it. Without a graphics card, one picture can take many minutes. If the AI model fails, the text recognition is used instead.
 
+## Find recipes with tags
+
+A tag can be any words, such as "chicken", "slow cooker" or "Italian". Add them when you edit a recipe or check an import. The tags you already use are suggested while you type, but you never have to pick from a list. Websites often bring some along.
+
+Choose several tags above the recipes to see only the ones that have all of them. **More tags** shows every tag. Press a tag on a recipe to find others like it. The search box looks in tags too, also when you plan a week.
+
 ## Connect Pocket ID
 
 The server works with any login provider that supports OpenID Connect. [Pocket ID](https://github.com/pocket-id/pocket-id) is the one it is tested with.

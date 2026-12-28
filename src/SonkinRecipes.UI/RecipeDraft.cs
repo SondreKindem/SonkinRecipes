@@ -22,7 +22,7 @@ public sealed class RecipeDraft
         PrepMinutes = Text(recipe.PrepMinutes);
         CookMinutes = Text(recipe.CookMinutes);
         TotalMinutes = Text(recipe.TotalMinutes);
-        Tags = string.Join(", ", recipe.Tags ?? []);
+        Tags = [.. recipe.Tags ?? []];
         Nutrition = recipe.Nutrition ?? "";
         Notes = recipe.Notes ?? "";
         SourceName = recipe.Source?.Name ?? "";
@@ -42,7 +42,10 @@ public sealed class RecipeDraft
     public string PrepMinutes { get; set; }
     public string CookMinutes { get; set; }
     public string TotalMinutes { get; set; }
-    public string Tags { get; set; }
+    public List<string> Tags { get; }
+
+    /// <summary>A tag that is being typed. It counts as a tag when saving, so that it is not lost.</summary>
+    public string TagText { get; set; } = "";
     public string Nutrition { get; set; }
     public string Notes { get; set; }
     public string SourceName { get; set; }
@@ -88,6 +91,22 @@ public sealed class RecipeDraft
         if (_textBeforeSwitch is not null && Description == _textAfterSwitch) Description = _textBeforeSwitch;
     }
 
+    /// <summary>Turns what was typed into tags. One that is <paramref name="known"/> gets the spelling already in use.</summary>
+    public void AddTypedTags(IReadOnlyCollection<string>? known)
+    {
+        foreach (var typed in TagText.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            var tag = known?.FirstOrDefault(k => string.Equals(k, typed, StringComparison.CurrentCultureIgnoreCase)) ?? typed;
+            if (!TagList.Contains(Tags, tag)) Tags.Add(tag);
+        }
+        TagText = "";
+    }
+
+    /// <summary>The words that say what the recipe is and how it is made.</summary>
+    public string AllText => string.Join('\n', new[] { Title, Description }
+        .Concat(DescriptionOnly ? [] : Ingredients.SelectMany(g => g.Items).Select(i => i.Name))
+        .Concat(DescriptionOnly ? [] : Steps.SelectMany(g => g.Items).Select(s => s.Text)));
+
     /// <summary>Builds the recipe to save, or says what needs fixing first.</summary>
     public (Recipe Recipe, List<string> Errors) Build()
     {
@@ -102,7 +121,7 @@ public sealed class RecipeDraft
             PrepMinutes = Number(PrepMinutes, "Preparation minutes"),
             CookMinutes = Number(CookMinutes, "Cooking minutes"),
             TotalMinutes = Number(TotalMinutes, "Total minutes"),
-            Tags = Tags.Split(',').ToList(),
+            Tags = [.. Tags, .. TagText.Split(',')],
             Nutrition = Nutrition,
             Notes = Notes,
             Source = source,
