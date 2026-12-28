@@ -1,0 +1,108 @@
+@implements IDisposable
+
+@* The phone app's version, and a newer one if there is any. *@
+<section class="stack">
+    <ul class="pills">
+        <li class="pill">
+            <span role="status"><b>@Device.Version</b>@Status</span>
+            @if (_release is null)
+            {
+                <button type="button" class="btn quiet" disabled="@_busy" @onclick="Check">Check for updates</button>
+            }
+            else if (_downloaded is null)
+            {
+                <button type="button" class="btn quiet" @onclick="Update">Update</button>
+            }
+            else
+            {
+                <button type="button" class="btn quiet" @onclick="Stop">Cancel</button>
+            }
+        </li>
+    </ul>
+    @if (_downloaded is { } downloaded)
+    {
+        <div class="work">
+            <progress max="@_release!.Size" value="@downloaded" aria-label="Downloading the update"></progress>
+            <p class="sm">Stay on this screen until it is done. Android then asks if you want to install it.</p>
+        </div>
+    }
+    else if (_release is not null)
+    {
+        <p class="sm"><a href="@_release.Page" target="_blank" rel="noopener">What is new</a> in @_release.Version (@Math.Ceiling(_release.Size / 1e6) MB)</p>
+    }
+    <ErrorNote Message="@_error" />
+</section>
+
+@code {
+    [Parameter, EditorRequired] public required IDeviceApp Device { get; set; }
+
+    readonly CancellationTokenSource _gone = new();
+    CancellationTokenSource? _download;
+    AppRelease? _release;
+    long? _downloaded;
+    string? _error;
+    bool _busy, _latest;
+
+    string Status =>
+        _busy ? "Checking…"
+        : _downloaded is { } bytes ? $"Downloading, {bytes * 100 / Math.Max(1, _release!.Size)} %"
+        : _release is not null ? $"{_release.Version} is out"
+        : _latest ? "Up to date"
+        : "Installed";
+
+    async Task Check()
+    {
+        (_busy, _latest, _error) = (true, false, null);
+        try
+        {
+            _release = await Device.FindUpdate(_gone.Token);
+            _latest = _release is null;
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        _busy = false;
+    }
+
+    async Task Update()
+    {
+        using var download = _download = CancellationTokenSource.CreateLinkedTokenSource(_gone.Token);
+        (_downloaded, _error) = (0, null);
+        long shown = 0;
+        try
+        {
+            await Device.Update(_release!, bytes =>
+            {
+                // Drawing the screen for every piece would slow the download down.
+                if (bytes - shown < _release!.Size / 100) return;
+                shown = bytes;
+                _ = InvokeAsync(() =>
+                {
+                    if (_downloaded is null) return;
+                    _downloaded = bytes;
+                    StateHasChanged();
+                });
+            }, download.Token);
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        (_downloaded, _download) = (null, null);
+    }
+
+    void Stop() => _download?.Cancel();
+
+    public void Dispose()
+    {
+        _gone.Cancel();
+        _gone.Dispose();
+    }
+}

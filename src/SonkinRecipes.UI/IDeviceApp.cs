@@ -30,6 +30,15 @@ public interface IDeviceApp
     event Action? Shared;
 
     SharedRecipe? TakeShared();
+
+    /// <summary>The version of the app on this phone.</summary>
+    string Version { get; }
+
+    /// <summary>Asks GitHub for a newer version of the app. Returns null when this is the latest.</summary>
+    Task<AppRelease?> FindUpdate(CancellationToken cancel);
+
+    /// <summary>Downloads an update and hands it to Android, which asks the person before it installs anything.</summary>
+    Task Update(AppRelease release, Action<long> downloaded, CancellationToken cancel);
 }
 
 /// <param name="Problem">Why it could not be used, if it could not.</param>

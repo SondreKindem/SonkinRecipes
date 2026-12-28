@@ -2,6 +2,7 @@
 //   node tests/app/app.test.mjs path/to/app.apk path/to/folder-for-screenshots
 // The app must be built with -p:ForEmulator=true, so its web view can be looked into.
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -219,6 +220,38 @@ const steps = {
     } finally {
       site.close();
       site.closeAllConnections();
+    }
+  },
+  async 'updates itself'() {
+    // Stands in for GitHub, and offers the app that is here already under a higher version.
+    const file = readFileSync(apk);
+    const github = createServer((request, answer) => {
+      if (request.url !== '/latest') return answer.writeHead(200, { 'Content-Length': file.length }).end(file);
+      answer.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
+        tag_name: 'v99.0.0', html_url: 'http://10.0.2.2:8091/page',
+        assets: [{ name: 'sonkin-recipes.apk', browser_download_url: 'http://10.0.2.2:8091/app.apk', size: file.length, digest: `sha256:${createHash('sha256').update(file).digest('hex')}` }],
+      }));
+    }).listen(8091);
+    const installed = () => sh(`dumpsys package ${APP} | grep -m1 lastUpdateTime`);
+    try {
+      const before = installed();
+      // On a real phone the person allows this the first time.
+      sh(`appops set ${APP} REQUEST_INSTALL_PACKAGES allow`);
+      await inApp(`document.querySelector('a.cog').click()`);
+      await press(inApp, 'Check for updates');
+      await sees(inApp, '99.0.0 is out');
+      shoot('update');
+      await press(inApp, 'Update');
+      await until("Android's question", () => !front().includes('MainActivity'));
+      shoot('install');
+      await until('the button that installs', () => tap('(?:Update|UPDATE|Install|INSTALL)'));
+      await until('the new version', () => installed() !== before);
+      // Android closes an app that it updates, and cannot start it until it is done. This button only comes then.
+      await until('the button that opens the app again', () => tap('(?:Open|OPEN)'));
+      await sees(inApp, 'Fiskesuppe', 120);
+    } finally {
+      github.close();
+      github.closeAllConnections();
     }
   },
   async 'shows the phone in settings, and signs out'() {
