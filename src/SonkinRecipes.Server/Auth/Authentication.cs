@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.Extensions.Options;
 using SonkinRecipes.Server.Data;
+using SonkinRecipes.Server.Import;
 
 namespace SonkinRecipes.Server.Auth;
 
@@ -45,6 +46,7 @@ public static class Authentication
             })
             .AddOpenIdConnect(options =>
             {
+                options.BackchannelHttpHandler = Connections.Handler();
                 options.Events.OnRedirectToIdentityProvider = context =>
                 {
                     var settings = context.HttpContext.RequestServices.GetRequiredService<SignInSettingsStore>().Current;
