@@ -20,6 +20,9 @@ public static partial class IngredientParser
     static readonly HashSet<string> Units = new(StringComparer.OrdinalIgnoreCase)
     {
         "mg", "g", "gram", "grams", "hg", "kg", "kilo", "ml", "cl", "dl", "l", "liter", "litre", "liters", "litres",
+        "milliliter", "milliliters", "millilitre", "millilitres", "centiliter", "centiliters", "centilitre", "centilitres",
+        "deciliter", "deciliters", "decilitre", "decilitres", "desiliter",
+        "milligram", "milligrams", "gramme", "grammes", "hektogram", "kilogram", "kilograms", "kilos",
         "oz", "ounce", "ounces", "lb", "lbs", "pound", "pounds", "pint", "pints", "quart", "quarts",
         "tsp", "teaspoon", "teaspoons", "tbsp", "tbs", "tablespoon", "tablespoons", "cup", "cups",
         "ts", "teskje", "teskjeer", "ss", "spiseskje", "spiseskjeer", "kopp", "kopper", "krm",
@@ -89,9 +92,9 @@ public static partial class IngredientParser
         var rest = i.Text[length..].TrimStart();
         if (i.Unit is null)
         {
-            // Recipes saved before fluid ounces were known have them in the food.
-            var fluid = FluidOunce().Match(rest).Value;
-            return new(amount, fluid, fluid == "" ? rest : rest[fluid.Length..].TrimStart('.', ' ', '\u00A0'));
+            // A recipe saved before a unit was known has that unit in the food.
+            var unit = Parse(i.Text).Unit ?? "";
+            return new(amount, unit, unit == "" ? rest : rest[unit.Length..].TrimStart('.', ' ', '\u00A0'));
         }
         if (!rest.StartsWith(i.Unit, StringComparison.OrdinalIgnoreCase)) return whole;
         return new(amount, i.Unit, rest[i.Unit.Length..].TrimStart('.', ' ', '\u00A0'));
@@ -124,6 +127,32 @@ public static partial class IngredientParser
             var rounded = Math.Round(value, 2, MidpointRounding.AwayFromZero);
             return (rounded == 0 ? Math.Round(value, 4) : rounded).ToString("0.####", culture ?? CultureInfo.CurrentCulture);
         }
+    }
+
+    // One of it, and more of it. Units that are the same either way, such as "g" and "ss", are not here.
+    static readonly (string One, string More)[] Forms =
+    [
+        .. new[] { "cup", "pint", "quart", "ounce", "pound", "teaspoon", "tablespoon", "gram", "gramme", "kilogram", "milligram",
+            "liter", "litre", "milliliter", "millilitre", "centiliter", "centilitre", "deciliter", "decilitre",
+            "handful", "clove", "slice", "tin", "can", "jar", "pack", "packet", "sprig", "stick" }.Select(one => (one, one + "s")),
+        ("pinch", "pinches"), ("bunch", "bunches"),
+        ("teskje", "teskjeer"), ("spiseskje", "spiseskjeer"), ("kopp", "kopper"), ("klype", "klyper"), ("neve", "never"), ("håndfull", "håndfuller"),
+        ("skive", "skiver"), ("boks", "bokser"), ("pakke", "pakker"), ("pose", "poser"), ("bunt", "bunter"), ("kvist", "kvister"),
+    ];
+
+    /// <summary>The unit as it is written for this many: "cup" for 1 or less, and "cups" for more.</summary>
+    /// <param name="language">The language of the recipe. Norwegian has "liter" and "gram" for any number.</param>
+    public static string UnitFor(string unit, decimal count, string? language = null)
+    {
+        if (language is not null && !language.StartsWith("en", StringComparison.OrdinalIgnoreCase)
+            && (unit.EndsWith("liter", StringComparison.OrdinalIgnoreCase) || unit.EndsWith("gram", StringComparison.OrdinalIgnoreCase))) return unit;
+        foreach (var (one, more) in Forms)
+        {
+            if (!unit.Equals(one, StringComparison.OrdinalIgnoreCase) && !unit.Equals(more, StringComparison.OrdinalIgnoreCase)) continue;
+            var form = count > 1 ? more : one;
+            return char.IsUpper(unit[0]) ? char.ToUpperInvariant(form[0]) + form[1..] : form;
+        }
+        return unit;
     }
 
     /// <summary>The food without what follows it: "salmon, in cubes" is "salmon".</summary>

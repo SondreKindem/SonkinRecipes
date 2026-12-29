@@ -36,6 +36,11 @@ public class UnitConverterTests
     [InlineData("500 g mel", "1⅛ lb")]
     [InlineData("1 kg poteter", "2¼ lb")]
     [InlineData("5 g gjær", "0.18 oz")]
+    [InlineData("3 desiliter melk", "1¼ cups")]
+    [InlineData("240 milliliters milk", "1 cup")]
+    [InlineData("1 deciliter cream", "6½ ss")]
+    [InlineData("2 kilograms potatoes", "4½ lb")]
+    [InlineData("100 grammes sugar", "3½ oz")]
     public void Converts_to_US(string line, string expected) =>
         Assert.Equal(expected, UnitConverter.Convert(IngredientParser.Parse(line), UnitSystem.Us, 1, "nb"));
 
@@ -62,6 +67,30 @@ public class UnitConverterTests
         Assert.Null(UnitConverter.Convert(IngredientParser.Parse("1 pint cream"), UnitSystem.Us));
         Assert.Null(UnitConverter.Convert(IngredientParser.Parse("1 cup milk"), UnitSystem.AsWritten));
     }
+
+    [Theory]
+    [InlineData("1 cup milk", "2.4 dl")]
+    [InlineData("2 cups milk", "4.8 dl")]
+    [InlineData("1 pound beef", "450 g")]
+    [InlineData("2 pounds beef", "910 g")]
+    [InlineData("1 Cup milk", "2.4 dl")]
+    public void Reads_singular_and_plural(string line, string expected) =>
+        Assert.Equal(expected, UnitConverter.Convert(IngredientParser.Parse(line), UnitSystem.Metric));
+
+    [Theory]
+    [InlineData("cup", 2, "en", "cups")]
+    [InlineData("cups", 1, "en", "cup")]
+    [InlineData("cups", 0.5, "en", "cup")]
+    [InlineData("Cup", 1.5, "en", "Cups")]
+    [InlineData("pinch", 2, null, "pinches")]
+    [InlineData("boks", 2, "nb", "bokser")]
+    [InlineData("kopper", 1, "nb", "kopp")]
+    [InlineData("liter", 2, "nb", "liter")]
+    [InlineData("liter", 2, "en", "liters")]
+    [InlineData("tbsp", 2, "en", "tbsp")]
+    [InlineData("fedd", 2, "nb", "fedd")]
+    public void Unit_names_follow_the_number(string unit, double count, string? language, string expected) =>
+        Assert.Equal(expected, IngredientParser.UnitFor(unit, (decimal)count, language));
 
     [Fact]
     public void Follows_the_servings() =>

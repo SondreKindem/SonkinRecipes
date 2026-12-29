@@ -341,7 +341,8 @@ else
     }
 
     string AsWritten(Ingredient item, IngredientParts parts) =>
-        $"{(Factor == 1 ? parts.Amount : IngredientParser.Scale(item, Factor))} {parts.Unit}".Trim();
+        (Factor == 1 ? $"{parts.Amount} {parts.Unit}"
+            : $"{IngredientParser.Scale(item, Factor)} {IngredientParser.UnitFor(parts.Unit, (item.AmountMax ?? item.Amount ?? 1) * Factor, Language)}").Trim();
 
     /// <summary>What is written comes first, and then the other units.</summary>
     IEnumerable<(string Unit, string Text)> ChoicesFor(Ingredient item) =>

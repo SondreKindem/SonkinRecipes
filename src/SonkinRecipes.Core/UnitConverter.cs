@@ -19,14 +19,14 @@ public static partial class UnitConverter
 
     // US kitchen sizes. A cup is 240 ml on American packages and measuring cups.
     static readonly Dictionary<string, Measure> Measures = Table(
-        (new(false, 1, UnitSystem.Metric), "ml"),
-        (new(false, 10, UnitSystem.Metric), "cl"),
-        (new(false, 100, UnitSystem.Metric), "dl"),
+        (new(false, 1, UnitSystem.Metric), "ml milliliter milliliters millilitre millilitres"),
+        (new(false, 10, UnitSystem.Metric), "cl centiliter centiliters centilitre centilitres"),
+        (new(false, 100, UnitSystem.Metric), "dl deciliter deciliters decilitre decilitres desiliter"),
         (new(false, 1000, UnitSystem.Metric), "l liter litre liters litres"),
-        (new(true, .001m, UnitSystem.Metric), "mg"),
-        (new(true, 1, UnitSystem.Metric), "g gram grams"),
-        (new(true, 100, UnitSystem.Metric), "hg"),
-        (new(true, 1000, UnitSystem.Metric), "kg kilo"),
+        (new(true, .001m, UnitSystem.Metric), "mg milligram milligrams"),
+        (new(true, 1, UnitSystem.Metric), "g gram grams gramme grammes"),
+        (new(true, 100, UnitSystem.Metric), "hg hektogram"),
+        (new(true, 1000, UnitSystem.Metric), "kg kilo kilos kilogram kilograms"),
         (new(false, 1, null), "krm"),
         (new(false, 5, null), "tsp teaspoon teaspoons ts tsk teskje teskjeer"),
         (new(false, 15, null), "tbsp tbs tablespoon tablespoons ss msk spsk spiseskje spiseskjeer"),
