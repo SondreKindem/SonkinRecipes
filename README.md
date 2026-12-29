@@ -25,6 +25,8 @@ docker compose logs recipes
 
 The log shows a **setup code**. Open <http://localhost:8080>, enter the code and create the first admin. The code changes each time the server restarts, until there is an admin.
 
+To call the website something else than Sonkin Recipes, change **Name of the website** in **Settings**. The Android app shows the name too, but is still called Sonkin Recipes on the phone.
+
 ### On Proxmox
 
 This makes a Debian 13 container (LXC) and installs the latest release in it. Run it in the shell of your Proxmox server:
@@ -48,7 +50,7 @@ The recipes are in `/var/lib/sonkin-recipes`, and the [settings](#settings-for-t
 The server opens links itself and only connects to addresses on the public internet. Some websites block this. For those:
 
 - In the Android app, press **Open the page** when a link could not be read. The page opens inside the app, and **Import this page** reads what you see.
-- On a computer, drag **Import to Sonkin Recipes** from the Add recipe screen to your bookmarks bar, and click it when you have a recipe open. It only sends the page to your own server.
+- On a computer, drag **Import to Sonkin Recipes**, or whatever your website is called, from the Add recipe screen to your bookmarks bar, and click it when you have a recipe open. It only sends the page to your own server.
 - Anywhere, copy all of the page and paste it where the app says that it could not be read. A screenshot also works.
 
 An admin chooses in **Settings** how pictures are read:

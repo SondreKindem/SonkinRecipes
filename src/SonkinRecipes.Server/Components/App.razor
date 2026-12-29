@@ -1,3 +1,4 @@
+@inject SonkinRecipes.Server.Data.SiteSettingsStore Site
 <!DOCTYPE html>
 <html lang="en">
 
@@ -5,6 +6,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#ffffff" />
+    @* Shown until the pages have started, and to programs that only read this one, such as link previews. *@
+    <title>@Site.Name</title>
     <BasePath />
     <ResourcePreloader />
     <link rel="icon" type="image/svg+xml" href="@Assets["_content/SonkinRecipes.UI/icon.svg"]" />

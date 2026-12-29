@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using SonkinRecipes.Core;
 using SonkinRecipes.Server.Auth;
+using SonkinRecipes.Server.Data;
 
 namespace SonkinRecipes.Server.Api;
 
@@ -9,6 +10,15 @@ public static class SettingsEndpoints
     public static void MapSettings(this IEndpointRouteBuilder routes)
     {
         var settings = routes.MapGroup("/api/settings").RequireAuthorization(Authentication.AdminPolicy);
+
+        // Everyone gets the name with the session, so there is nothing to read here.
+        settings.MapPut("/site", async (SiteSettings wanted, SiteSettingsStore store, CancellationToken cancel) =>
+        {
+            var name = Clean(wanted.Name);
+            if (name?.Length > SiteSettings.MaxNameLength) return Problem($"The name can have at most {SiteSettings.MaxNameLength} characters.");
+            await store.Save(new(name), cancel);
+            return Results.NoContent();
+        });
 
         settings.MapGet("/sign-in", (SignInSettingsStore store) => WithoutSecret(store.Current));
 

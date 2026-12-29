@@ -103,6 +103,8 @@ public sealed class RecipeApi(HttpClient http)
         }
     }
 
+    public Task SaveSiteSettings(SiteSettings settings) => Send(HttpMethod.Put, "api/settings/site", Json(settings));
+
     public Task<SignInSettings> GetSignInSettings() => Read<SignInSettings>(HttpMethod.Get, "api/settings/sign-in");
     public Task<SignInSettings> SaveSignInSettings(SignInSettings settings) =>
         Read<SignInSettings>(HttpMethod.Put, "api/settings/sign-in", Json(settings));

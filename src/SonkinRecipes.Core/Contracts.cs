@@ -17,8 +17,15 @@ public sealed record RecipeSummary(
     bool DescriptionOnly,
     string? Color = null);
 
-/// <summary>What an app needs to know before anyone has signed in, and who is signed in.</summary>
-public sealed record Session(bool SetupNeeded, SignedInUser? User, string? ProviderName, bool PasswordSignIn);
+/// <summary>What an app needs to know before anyone has signed in, and who is signed in. A server from before it could be named sends no site name.</summary>
+public sealed record Session(bool SetupNeeded, SignedInUser? User, string? ProviderName, bool PasswordSignIn, string? SiteName = null);
+
+/// <summary>What the website is called. Without a name of its own, it has the default one.</summary>
+public sealed record SiteSettings(string? Name)
+{
+    public const string DefaultName = "Sonkin Recipes";
+    public const int MaxNameLength = 40;
+}
 
 public sealed record SignedInUser(string Name, bool IsAdmin);
 

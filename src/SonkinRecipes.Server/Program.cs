@@ -16,6 +16,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDbContextFactory<AppDb>(options => options.UseSqlite($"Data Source={data.Database}"));
 builder.Services.AddDataProtection().SetApplicationName("SonkinRecipes").PersistKeysToFileSystem(new DirectoryInfo(data.Keys));
 builder.Services.AddSingleton<ImageStore>();
+builder.Services.AddSingleton<SiteSettingsStore>();
 builder.Services.AddScoped<RecipeStore>();
 builder.Services.AddScoped<PlanningStore>();
 builder.Services.AddSignIn();

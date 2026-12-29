@@ -2,8 +2,9 @@
 @inject RecipeApi Api
 @inject NavigationManager Navigation
 @inject RecipeFilter Filter
+@inject SessionState Session
 
-<PageTitle>Recipes</PageTitle>
+<PageTitle>@Session.SiteName</PageTitle>
 <h1 class="unseen">Recipes</h1>
 <div class="finder">
     @if (_tags.Count > 0 || _mixed || IsFiltered)
