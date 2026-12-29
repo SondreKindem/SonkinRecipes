@@ -14,16 +14,26 @@ You can add, edit, read, search and tag recipes in the browser, and import them 
 
 ## Run it
 
-You need Docker.
+You need Docker. Make a folder for the server, and run this in it:
 
 ```sh
-git clone https://github.com/SondreKindem/SonkinRecipes.git
-cd SonkinRecipes
-docker compose up -d --build
+curl -fLO https://raw.githubusercontent.com/SondreKindem/SonkinRecipes/main/compose.yaml
+docker compose up -d
 docker compose logs recipes
 ```
 
+This downloads the finished image of the latest release, for ordinary PCs and for 64-bit ARM such as a Raspberry Pi.
+
 The log shows a **setup code**. Open <http://localhost:8080>, enter the code and create the first admin. The code changes each time the server restarts, until there is an admin.
+
+To update to the latest release, run this in the same folder:
+
+```sh
+docker compose pull
+docker compose up -d
+```
+
+To stay on one version, change `latest` in `compose.yaml` to its number, such as `0.5.0`.
 
 To call the website something else than Sonkin Recipes, change **Name of the website** in **Settings**. The Android app shows the name too, but is still called Sonkin Recipes on the phone.
 
@@ -159,6 +169,13 @@ You need the .NET 11 SDK.
 ```sh
 dotnet run --project src/SonkinRecipes.Server   # http://localhost:8080
 dotnet test
+```
+
+To run your own changes in Docker, build the image and start it at <http://localhost:8080>, with its own data in the volume `recipes-dev`:
+
+```sh
+docker build -t sonkin-recipes-dev .
+docker run --rm -p 8080:8080 -v recipes-dev:/data sonkin-recipes-dev
 ```
 
 | Folder | What is in it |

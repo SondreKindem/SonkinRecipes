@@ -1,6 +1,9 @@
+# The name keeps the same volume in use whatever this folder is called.
+name: sonkinrecipes
+
 services:
   recipes:
-    build: .
+    image: ghcr.io/sondrekindem/sonkinrecipes:latest
     ports:
       - "8080:8080"
     volumes:
