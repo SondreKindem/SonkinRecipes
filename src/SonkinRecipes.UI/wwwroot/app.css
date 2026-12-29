@@ -22,11 +22,16 @@
 
 /* The app takes its size from .app and not the window, so it lays out the same inside a phone app. */
 html, body { height: 100%; margin: 0; }
+/* What gets the focus must not end up behind the bars at the top and bottom. */
+html { scroll-padding: 90px 0 24px; }
+html:has(.tabs) { scroll-padding-bottom: 80px; }
+html:has(.bar) { scroll-padding-bottom: 100px; }
+html:has(.bar .grow *) { scroll-padding-bottom: 190px; }
 
 /* Coloured squares lie edge to edge, without gaps, frames or shadows. Only food and buttons are round. */
 .app {
   --ink: #14302b; --leaf: #17694f; --mist: #e4ece9; --line: #dfe7e4;
-  --light: #f8efcd; --strong: #f8e6a6; --red: #a3282b; --focus: #2f7fb5;
+  --light: #f8efcd; --strong: #f8e6a6; --red: #a3282b; --focus: #1d6296;
   container-type: inline-size;
   display: flex; flex-direction: column;
   min-height: 100dvh;
@@ -47,16 +52,17 @@ html, body { height: 100%; margin: 0; }
 .app :is(h1, h2, h3, p) { margin: 0; }
 .app :is(h1, h2, h3), .brand { font-weight: 800; letter-spacing: -.03em; line-height: 1.1; overflow-wrap: anywhere; }
 .app h1 { font-size: 58px; line-height: .98; letter-spacing: -.045em; }
-.app h1:focus { outline: none; }
+.app :is(h1, h2):focus { outline: none; }
 .app h2 { font-size: 32px; }
 .app h3 { font-size: 22px; font-weight: 700; letter-spacing: -.015em; }
 .app b { font-weight: 700; }
 .app a { color: inherit; text-underline-offset: 3px; }
 .app :is(button, input, textarea) { font: inherit; color: inherit; }
 .app button { cursor: pointer; border: 0; background: none; padding: 0; text-align: left; }
-.app button:disabled { cursor: default; opacity: .5; }
-.app :is(a, button, input, textarea, summary):focus-visible, .file:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+.app button:is(:disabled, [aria-disabled=true]) { cursor: default; opacity: .5; }
+.app :is(a, button, input, textarea, summary):focus-visible, .file:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 .app :is(.card, .slot, .mcard, .dish, .opt, .tabs a, .band):focus-visible { outline-offset: -5px; }
+.app :is(.bar *, .slot.menu, .tabs .active):focus-visible { outline-color: #9fd3f5; }
 .app :is(input, textarea) { width: 100%; min-height: 48px; padding: 9px 14px; border: 2px solid var(--ink); border-radius: 14px; background: #fff; font-size: 18px; font-weight: 400; }
 .app ::placeholder { color: #5b6f6a; opacity: 1; }
 .app textarea { display: block; resize: vertical; field-sizing: content; min-height: 76px; max-height: 60vh; }
@@ -67,6 +73,9 @@ html, body { height: 100%; margin: 0; }
 .app svg { flex: none; display: block; }
 /* For screen readers only */
 .app .unseen { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.app .skip { position: fixed; left: 16px; top: 14px; z-index: 5; }
+.app .skip:not(:focus) { opacity: 0; pointer-events: none; }
+.wrong { color: var(--red); }
 
 /* A round plate. The white rim is part of it. */
 .plate { display: block; flex: none; width: var(--size); height: var(--size); border: var(--rim) solid #fff; border-radius: 50%; background: #fff; object-fit: cover; }
@@ -133,7 +142,7 @@ html, body { height: 100%; margin: 0; }
 .app .seg button[aria-pressed=true] { background: var(--ink); color: #fff; }
 .step { display: inline-grid; grid-template-columns: 48px auto 48px; align-items: center; min-height: 48px; border-radius: 24px; background: #fff; font-weight: 600; text-align: center; white-space: nowrap; }
 .app .step button { display: grid; place-items: center; height: 48px; border-radius: 24px; }
-.app .step button:hover:not(:disabled) { background: var(--mist); }
+.app .step button:hover:not(:disabled, [aria-disabled=true]) { background: var(--mist); }
 .in .step { background: var(--mist); }
 
 /* Recipe list */
@@ -254,12 +263,13 @@ html, body { height: 100%; margin: 0; }
 .app .group { font-weight: 700; }
 .list > .row { padding-top: 6px; }
 .app .x { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
-.app .x:hover:not(:disabled) { background: var(--ink); color: #fff; }
+.app .x:hover:not(:disabled, [aria-disabled=true]) { background: var(--ink); color: #fff; }
 .paste { display: grid; gap: 12px; flex-basis: 100%; padding: 18px; border-radius: 22px; background: var(--mist); }
 .thumb + .row { flex: 1; }
 .thumb { --size: 110px; --rim: 6px; padding: 10px; }
 .file { position: relative; overflow: hidden; }
-.app .file input { position: absolute; inset: 0; height: 100%; padding: 0; opacity: 0; cursor: pointer; }
+/* Moving around with arrow keys skips what is fully see-through. */
+.app .file input { position: absolute; inset: 0; height: 100%; padding: 0; opacity: .001; cursor: pointer; }
 .app summary { min-height: 44px; font-weight: 600; cursor: pointer; align-content: center; }
 details > :is(.form, .stack) { padding-top: 10px; }
 .app .short { max-width: 200px; }
@@ -270,6 +280,7 @@ details > :is(.form, .stack) { padding-top: 10px; }
 .app :is(label.option, .option > label, .model > label) { display: grid; grid-template-columns: 26px 1fr; gap: 14px; font-size: 17px; font-weight: 400; cursor: pointer; }
 .option b { display: block; font-size: 19px; line-height: 1.3; }
 .app :is(input[type=radio], input[type=checkbox]) { appearance: none; width: 26px; height: 26px; min-height: 0; margin: 0; padding: 0; border-radius: 50%; cursor: pointer; }
+.app input[type=range] { min-height: 44px; padding: 0; border: 0; background: none; accent-color: var(--leaf); }
 .app input[type=radio]:checked { border-width: 8px; }
 .app input[type=checkbox] { border-radius: 8px; }
 .app input[type=checkbox]:checked { background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4'%3E%3Cpath d='M4 13l5 5L20 6'/%3E%3C/svg%3E") center / 16px no-repeat; }
@@ -300,16 +311,16 @@ details > :is(.form, .stack) { padding-top: 10px; }
 .flag { margin: 4px -14px; padding: 14px; border-radius: 22px; background: var(--strong); }
 .flag p { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; font-weight: 500; }
 .app .flag .btn { min-height: 44px; }
-.crop { position: relative; justify-self: start; max-width: 100%; overflow: hidden; line-height: 0; cursor: crosshair; touch-action: none; user-select: none; }
-.crop img { max-width: 100%; max-height: 70dvh; }
-.crop span { position: absolute; border: 2px solid #fff; box-shadow: 0 0 0 9999px #14302b99; pointer-events: none; }
-/* Phones go back when a finger is dragged in from the edge of the screen, so the corners stay away from it. */
-.cut { position: relative; justify-self: center; max-width: min(100%, 100vw - 72px); margin: 6px; clip-path: inset(-6px); line-height: 0; cursor: move; touch-action: none; user-select: none; }
-.cut[hidden] { display: none; }
-.cut img { max-width: 100%; max-height: 54dvh; }
+.framed { display: grid; gap: 4px; }
+.framed[hidden] { display: none; }
+/* The space around the picture belongs to it, so a finger that lands just outside a corner still gets it.
+   Phones go back when a finger is dragged in from the edge of the screen, so the corners stay away from that. */
+.cut { justify-self: center; max-width: min(100%, 100vw - 48px); margin: -14px 0; padding: 30px 12px; line-height: 0; cursor: move; touch-action: none; user-select: none; }
+.cut > div { position: relative; clip-path: inset(-6px); }
+.cut img { max-width: 100%; max-height: 52dvh; }
 .cut span { position: absolute; border: 2px solid var(--ink); pointer-events: none; }
 .cut span::before { content: ""; position: absolute; inset: 0; box-shadow: 0 0 0 9999px #14302b99; }
-.cut i { position: absolute; width: 22px; height: 22px; border: solid #f6c83c; border-width: 5px 0 0 5px; }
+.cut i { position: absolute; width: 32px; height: 32px; border: solid #f6c83c; border-width: 7px 0 0 7px; }
 .cut i:nth-child(1) { left: -5px; top: -5px; }
 .cut i:nth-child(2) { right: -5px; top: -5px; rotate: 90deg; }
 .cut i:nth-child(3) { right: -5px; bottom: -5px; rotate: 180deg; }
@@ -404,6 +415,17 @@ details > :is(.form, .stack) { padding-top: 10px; }
 .app .bar .btn:hover:not(:disabled) { background: #ffffff26; }
 .app .bar .pri { background: #fff; color: var(--ink); }
 .app .bar .pri:hover:not(:disabled) { background: var(--mist); }
+
+/* When zoomed in far, bars that stay in place would cover most of the page. */
+@media (max-height: 340px) {
+  html:root { scroll-padding: 8px 0; }
+  .app :is(.top, .bar, .tabs, .band.moving) { position: static; }
+}
+/* Windows can replace all colours, and what is chosen has to stand out without them. */
+@media (forced-colors: active) {
+  .app :is([aria-pressed=true], .top nav .active, .cog.active, .tabs .active) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .cut span::before { forced-color-adjust: none; }
+}
 
 @container (min-width: 1500px) {
   .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }

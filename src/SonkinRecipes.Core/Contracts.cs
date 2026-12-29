@@ -6,6 +6,7 @@ namespace SonkinRecipes.Core;
 
 // What the server and the apps send each other, apart from the recipe itself.
 
+/// <param name="Language">For screen readers, such as "nb". Null when it is not known.</param>
 /// <param name="Starred">Whether the person asking has starred it. Null where that is not told: inside a menu, and from a server from before there were stars.</param>
 public sealed record RecipeSummary(
     string Id,
@@ -17,7 +18,8 @@ public sealed record RecipeSummary(
     List<string> Tags,
     bool DescriptionOnly,
     string? Color = null,
-    bool? Starred = null);
+    bool? Starred = null,
+    string? Language = null);
 
 /// <summary>What an app needs to know before anyone has signed in, and who is signed in. A server from before it could be named sends no site name.</summary>
 public sealed record Session(bool SetupNeeded, SignedInUser? User, string? ProviderName, bool PasswordSignIn, string? SiteName = null);

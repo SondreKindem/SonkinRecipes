@@ -1,0 +1,21 @@
+@* A field for a number. Once someone has tried to save, it says so if it is not one. *@
+<label>
+    @Label
+    <input type="text" inputmode="decimal" placeholder="@Placeholder" aria-invalid="@(Wrong ? "true" : null)" value="@Value" @onchange="e => ValueChanged.InvokeAsync(e.Value?.ToString() ?? string.Empty)" />
+    @if (Wrong)
+    {
+        <span class="wrong">Write a number, such as 4</span>
+    }
+</label>
+
+@code {
+    [Parameter, EditorRequired] public required string Label { get; set; }
+    [Parameter] public string? Placeholder { get; set; }
+    [Parameter] public string Value { get; set; } = "";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+
+    /// <summary>Whether to say what is wrong. Nobody should be told off while they are still typing.</summary>
+    [Parameter] public bool Checked { get; set; }
+
+    bool Wrong => Checked && !RecipeDraft.IsNumber(Value);
+}

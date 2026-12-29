@@ -58,6 +58,8 @@ app.Use((http, next) =>
 // Pages that do not exist get the app's own "not found" page. The API answers with a bare status.
 app.UseWhen(http => !http.Request.Path.StartsWithSegments("/api"),
     pages => pages.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true));
+// Finds the page again after that, since the address is another one by then.
+app.UseRouting();
 
 app.UseAuthentication();
 app.UseAuthorization();

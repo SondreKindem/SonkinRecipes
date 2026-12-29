@@ -6,6 +6,7 @@
 
 <PageTitle>@Session.SiteName</PageTitle>
 <h1 class="unseen">Recipes</h1>
+<p class="unseen" role="status">@Found</p>
 <div class="finder">
     @if (_tags.Count > 0 || _mixed || IsFiltered)
     {
@@ -42,7 +43,7 @@
         {
             <a @key="recipe.Id" class="card @Looks.Color(recipe.Color)" href="recipes/@recipe.Id">
                 <Plate Recipe="recipe" />
-                <span><b>@recipe.Title</b><span class="sm">@Words.Details(recipe)</span></span>
+                <span><b lang="@recipe.Language">@recipe.Title</b><span class="sm">@Words.Details(recipe)</span></span>
                 <StarMark Recipe="recipe" />
             </a>
         }
@@ -110,6 +111,9 @@
 
     /// <summary>Whether there are descriptions among other recipes, so that it helps to show only those.</summary>
     bool _mixed;
+
+    /// <summary>Says aloud what a search or a tag led to.</summary>
+    string Found => _recipes is null || (_loaded == "" && !IsFiltered) ? "" : Words.Found(_shown.Count);
 
     bool IsFiltered => _chosen.Count > 0 || _descriptions;
 

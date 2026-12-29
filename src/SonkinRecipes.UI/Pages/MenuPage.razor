@@ -44,7 +44,7 @@ else
                     <span class="name">@(place == 0 ? section.Name : "")</span>
                     <Plate Recipe="recipe" />
                     <span class="what">
-                        <b>@(dish.Text ?? recipe?.Title ?? "Deleted recipe")</b>
+                        <b lang="@(dish.Text is null ? recipe?.Language : null)">@(dish.Text ?? recipe?.Title ?? "Deleted recipe")</b>
                         <span>@string.Join(", ", new[] { recipe is null ? null : Words.Details(recipe), recipe is null || servings is null ? null : $"for {servings:0.##}", dish.Note }.OfType<string>())</span>
                     </span>
                 </text>;

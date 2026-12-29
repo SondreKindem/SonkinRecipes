@@ -55,6 +55,15 @@ public sealed class RecipeDraft
     public List<Group<StepLine>> Steps { get; }
     public bool DescriptionOnly { get; private set; }
 
+    /// <summary>Whether someone has tried to save it, so that the form can show what is wrong.</summary>
+    public bool Checked { get; private set; }
+
+    /// <summary>Whether a field for a number has one, or is empty.</summary>
+    public static bool IsNumber(string text) => string.IsNullOrWhiteSpace(text) || Parse(text) is not null;
+
+    static decimal? Parse(string text) =>
+        decimal.TryParse(text.Trim().Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) ? value : null;
+
     /// <summary>Details that the form tucks away are shown from the start when some are filled in.</summary>
     public bool HasDetails => _original.Notes is not null || _original.PrepMinutes is not null || _original.CookMinutes is not null
         || _original.Yield is not null || _original.Nutrition is not null || (_original.HasStructure() && _original.Description is not null)
@@ -110,6 +119,7 @@ public sealed class RecipeDraft
     /// <summary>Builds the recipe to save, or says what needs fixing first.</summary>
     public (Recipe Recipe, List<string> Errors) Build()
     {
+        Checked = true;
         List<string> errors = [];
         var source = (_original.Source ?? new RecipeSource()) with { Name = SourceName, Author = SourceAuthor, Url = SourceUrl };
         var recipe = _original with
@@ -138,10 +148,8 @@ public sealed class RecipeDraft
 
         decimal? Number(string text, string what)
         {
-            if (string.IsNullOrWhiteSpace(text)) return null;
-            if (decimal.TryParse(text.Trim().Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value)) return value;
-            errors.Add($"{what} must be a number.");
-            return null;
+            if (!IsNumber(text)) errors.Add($"{what} must be a number.");
+            return Parse(text);
         }
     }
 

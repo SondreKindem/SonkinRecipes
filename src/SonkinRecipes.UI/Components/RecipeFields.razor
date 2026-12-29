@@ -16,8 +16,8 @@
     </label>
 }
 <div class="meta">
-    <label>Servings<input type="text" inputmode="decimal" placeholder="Not given" @bind="d.Servings" /></label>
-    <label>Total minutes<input type="text" inputmode="decimal" placeholder="Not given" @bind="d.TotalMinutes" /></label>
+    <NumberField Label="Servings" Placeholder="Not given" @bind-Value="d.Servings" Checked="d.Checked" />
+    <NumberField Label="Total minutes" Placeholder="Not given" @bind-Value="d.TotalMinutes" Checked="d.Checked" />
 </div>
 @if (!d.DescriptionOnly)
 {
@@ -30,7 +30,7 @@
                 {
                     <input class="group" type="text" aria-label="Name of this part" placeholder="Name of this part, such as Sauce" @bind="group.Name" />
                 }
-                @foreach (var line in group.Items)
+                @foreach (var (line, number) in group.Items.Select((l, i) => (l, i + 1)))
                 {
                     var check = Checks?.GetValueOrDefault(line);
                     // A line that was changed has been looked at.
@@ -41,10 +41,10 @@
                             <PhotoStrip Area="area" Url="@PictureUrl!(area.ImageId)" />
                         }
                         <div class="er">
-                            <input type="text" aria-label="Amount" class="amount" @bind="line.Amount" />
-                            <input type="text" aria-label="Unit" autocapitalize="none" @bind="line.Unit" />
-                            <input type="text" aria-label="Ingredient" @bind="line.Name" />
-                            <button type="button" class="x" aria-label="Remove ingredient" @onclick="() => Remove(d.Ingredients, group, line)"><Icon Name="close" Size="18" /></button>
+                            <input type="text" aria-label="Amount, ingredient @number" class="amount" @bind="line.Amount" />
+                            <input type="text" aria-label="Unit, ingredient @number" autocapitalize="none" @bind="line.Unit" />
+                            <input type="text" aria-label="Ingredient @number" @bind="line.Name" />
+                            <button type="button" class="x" aria-label="Remove @(line.Name.Trim() == "" ? $"ingredient {number}" : line.Name)" @onclick="() => Remove(d.Ingredients, group, line)"><Icon Name="close" Size="18" /></button>
                         </div>
                         @if (doubt is not null)
                         {
@@ -69,11 +69,11 @@
                 {
                     <input class="group" type="text" aria-label="Name of this part" placeholder="Name of this part, such as Sauce" @bind="group.Name" />
                 }
-                @foreach (var line in group.Items)
+                @foreach (var (line, number) in group.Items.Select((l, i) => (l, i + 1)))
                 {
                     <div class="es" @key="line">
-                        <textarea rows="2" aria-label="Step" @bind="line.Text"></textarea>
-                        <button type="button" class="x" aria-label="Remove step" @onclick="() => Remove(d.Steps, group, line)"><Icon Name="close" Size="18" /></button>
+                        <textarea rows="2" aria-label="Step @number" @bind="line.Text"></textarea>
+                        <button type="button" class="x" aria-label="Remove step @number" @onclick="() => Remove(d.Steps, group, line)"><Icon Name="close" Size="18" /></button>
                     </div>
                 }
                 <div class="row">
@@ -96,8 +96,8 @@
         }
         <label>Our notes<textarea rows="3" placeholder="What you changed, or would do differently" @bind="d.Notes"></textarea></label>
         <div class="meta">
-            <label>Preparation minutes<input type="text" inputmode="decimal" @bind="d.PrepMinutes" /></label>
-            <label>Cooking minutes<input type="text" inputmode="decimal" @bind="d.CookMinutes" /></label>
+            <NumberField Label="Preparation minutes" @bind-Value="d.PrepMinutes" Checked="d.Checked" />
+            <NumberField Label="Cooking minutes" @bind-Value="d.CookMinutes" Checked="d.Checked" />
         </div>
         <label>How much it makes, in words<input type="text" placeholder="A big pot" @bind="d.Yield" /></label>
         <label>Nutrition<input type="text" placeholder="520 kcal per serving" @bind="d.Nutrition" /></label>

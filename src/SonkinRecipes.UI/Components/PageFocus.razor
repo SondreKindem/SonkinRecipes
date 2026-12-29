@@ -1,0 +1,27 @@
+@inject IJSRuntime JS
+@inject ILogger<PageFocus> Logger
+
+@* Moves the focus to the title of each page that is opened, and keeps it in place while the page changes. *@
+
+@code {
+    [Parameter, EditorRequired] public required RouteData RouteData { get; set; }
+
+    IJSObjectReference? _module;
+    (Type, object?)? _page;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var page = (RouteData.PageType, RouteData.RouteValues.GetValueOrDefault("Id"));
+        if (page == _page) return;
+        _page = page;
+        try
+        {
+            if (_module is null) _module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SonkinRecipes.UI/focus.js");
+            else await _module.InvokeVoidAsync("arrive");
+        }
+        catch (JSException e)
+        {
+            Logger.LogWarning(e, "The focus could not be moved.");
+        }
+    }
+}

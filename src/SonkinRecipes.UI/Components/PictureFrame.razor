@@ -1,0 +1,25 @@
+@* A picture with a frame that can be dragged, or moved with sliders by those who cannot drag. pictures.js does the work. *@
+<div class="framed" hidden="@Hidden" @ref="Area">
+    <div class="cut"><div><img src="@Url" alt="@Alt" draggable="false" /><span><i></i><i></i><i></i><i></i></span></div></div>
+    <details>
+        <summary>Use sliders instead</summary>
+        <div class="meta">
+            @foreach (var (side, label) in Sides)
+            {
+                <label>@label<input type="range" min="0" max="100" step="1" value="0" data-side="@side" /></label>
+            }
+        </div>
+    </details>
+</div>
+
+@code {
+    static readonly (string, string)[] Sides = [("top", "Cut from the top"), ("bottom", "Cut from the bottom"), ("left", "Cut from the left"), ("right", "Cut from the right")];
+
+    /// <summary>Left out when pictures.js is given the picture itself.</summary>
+    [Parameter] public string? Url { get; set; }
+    [Parameter] public string Alt { get; set; } = "";
+    [Parameter] public bool Hidden { get; set; }
+
+    /// <summary>What to hand to pictures.js.</summary>
+    public ElementReference Area { get; private set; }
+}

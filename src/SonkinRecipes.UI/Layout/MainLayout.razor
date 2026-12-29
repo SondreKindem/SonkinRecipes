@@ -6,10 +6,11 @@
 <div class="app">
     @if (Session.Current is { User: { } user })
     {
+        <button type="button" class="btn pri skip">Skip to the content</button>
         <header class="top">
             <a class="brand" href="">@Session.SiteName</a>
             <nav aria-label="Main">
-                <NavLink class="@OnRecipe" href="" Match="NavLinkMatch.All">Recipes</NavLink>
+                <NavLink class="@OnRecipe" aria-current="@(OnRecipe is null ? null : "true")" href="" Match="NavLinkMatch.All">Recipes</NavLink>
                 <NavLink href="week">Week</NavLink>
                 <NavLink href="menus">Menus</NavLink>
             </nav>
@@ -20,7 +21,7 @@
             <CascadingValue Value="user">@Body</CascadingValue>
         </main>
         <nav class="tabs" aria-label="Main">
-            <NavLink class="@OnRecipe" href="" Match="NavLinkMatch.All"><Icon Name="recipes" Size="24" />Recipes</NavLink>
+            <NavLink class="@OnRecipe" aria-current="@(OnRecipe is null ? null : "true")" href="" Match="NavLinkMatch.All"><Icon Name="recipes" Size="24" />Recipes</NavLink>
             <NavLink href="week"><Icon Name="week" Size="24" />Week</NavLink>
             <NavLink href="menus"><Icon Name="menus" Size="24" />Menus</NavLink>
         </nav>
