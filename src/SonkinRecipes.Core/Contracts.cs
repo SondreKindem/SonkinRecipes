@@ -6,6 +6,7 @@ namespace SonkinRecipes.Core;
 
 // What the server and the apps send each other, apart from the recipe itself.
 
+/// <param name="Starred">Whether the person asking has starred it. Null where that is not told: inside a menu, and from a server from before there were stars.</param>
 public sealed record RecipeSummary(
     string Id,
     string Title,
@@ -15,7 +16,8 @@ public sealed record RecipeSummary(
     decimal? Servings,
     List<string> Tags,
     bool DescriptionOnly,
-    string? Color = null);
+    string? Color = null,
+    bool? Starred = null);
 
 /// <summary>What an app needs to know before anyone has signed in, and who is signed in. A server from before it could be named sends no site name.</summary>
 public sealed record Session(bool SetupNeeded, SignedInUser? User, string? ProviderName, bool PasswordSignIn, string? SiteName = null);

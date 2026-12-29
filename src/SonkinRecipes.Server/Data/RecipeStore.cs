@@ -9,7 +9,8 @@ public enum SaveOutcome { Saved, NotFound, Changed, LinkGone }
 
 public sealed class RecipeStore(AppDb db, ImageStore images, PlanningStore planning, TimeProvider time)
 {
-    public async Task<List<RecipeSummary>> List(string? search, string? tag, CancellationToken cancel)
+    /// <summary>The recipes that fit, with the ones this person has starred first and the last changed first among each.</summary>
+    public async Task<List<RecipeSummary>> List(string personId, string? search, string? tag, CancellationToken cancel)
     {
         var rows = db.Recipes.AsNoTracking();
         foreach (var word in (search ?? "").ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries))
@@ -19,15 +20,32 @@ public sealed class RecipeStore(AppDb db, ImageStore images, PlanningStore plann
         return found.Select(Read)
             .Where(r => string.IsNullOrWhiteSpace(tag) || r.Tags?.Contains(tag.Trim(), StringComparer.OrdinalIgnoreCase) == true)
             .Select(Summarize)
+            .Select(WithStar(await StarsOf(personId, cancel)))
+            .OrderByDescending(r => r.Starred)
             .ToList();
     }
 
     /// <summary>The recipes with these ids. Ids that do not exist are passed over.</summary>
-    public async Task<List<RecipeSummary>> ListByIds(IReadOnlyCollection<string> ids, CancellationToken cancel)
+    public async Task<List<RecipeSummary>> ListByIds(string personId, IReadOnlyCollection<string> ids, CancellationToken cancel)
     {
         var found = await db.Recipes.AsNoTracking().Where(r => ids.Contains(r.Id)).Select(r => r.Json).ToListAsync(cancel);
-        return found.Select(Read).Select(Summarize).ToList();
+        return found.Select(Read).Select(Summarize).Select(WithStar(await StarsOf(personId, cancel))).ToList();
     }
+
+    /// <summary>Stars a recipe for one person. Returns false when there is no such recipe.</summary>
+    public async Task<bool> Star(string personId, string id, CancellationToken cancel)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancel);
+        if (!await db.Recipes.AnyAsync(r => r.Id == id, cancel)) return false;
+        if (await db.Stars.AnyAsync(s => s.UserId == personId && s.RecipeId == id, cancel)) return true;
+        db.Stars.Add(new() { UserId = personId, RecipeId = id });
+        await db.SaveChangesAsync(cancel);
+        await transaction.CommitAsync(cancel);
+        return true;
+    }
+
+    public Task Unstar(string personId, string id, CancellationToken cancel) =>
+        db.Stars.Where(s => s.UserId == personId && s.RecipeId == id).ExecuteDeleteAsync(cancel);
 
     public async Task<Recipe?> Get(string id, CancellationToken cancel)
     {
@@ -99,6 +117,11 @@ public sealed class RecipeStore(AppDb db, ImageStore images, PlanningStore plann
         images.DeleteAll(id);
         return true;
     }
+
+    async Task<HashSet<string>> StarsOf(string personId, CancellationToken cancel) =>
+        await db.Stars.Where(s => s.UserId == personId).Select(s => s.RecipeId).ToHashSetAsync(cancel);
+
+    static Func<RecipeSummary, RecipeSummary> WithStar(HashSet<string> starred) => r => r with { Starred = starred.Contains(r.Id) };
 
     async Task<string> NextColor(CancellationToken cancel)
     {
