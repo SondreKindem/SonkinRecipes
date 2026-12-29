@@ -2,7 +2,7 @@
 @inject ILogger<Dialog> Logger
 
 @* A window on top of the page. *@
-<dialog @ref="_dialog" class="modal" aria-label="@Title" closedby="any" @onclose="OnClose">
+<dialog @ref="_dialog" class="modal @(Beside is null ? "" : "beside")" aria-label="@Title" closedby="any" @onclose="OnClose">
     <header>
         <h2>@Title</h2>
         <button type="button" class="x" aria-label="Close" @onclick="OnClose"><Icon Name="close" /></button>
@@ -17,6 +17,9 @@
     /// <summary>The page has to stop showing the dialog when this is raised.</summary>
     [Parameter] public EventCallback OnClose { get; set; }
 
+    /// <summary>The button it belongs to. On a wide screen it opens next to that button, without a header.</summary>
+    [Parameter] public ElementReference? Beside { get; set; }
+
     ElementReference _dialog;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -25,7 +28,7 @@
         try
         {
             await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SonkinRecipes.UI/dialog.js");
-            await module.InvokeVoidAsync("open", _dialog);
+            await module.InvokeVoidAsync("open", _dialog, Beside);
         }
         catch (JSException e)
         {
