@@ -20,6 +20,8 @@
     }
     @if (CanConnect)
     {
+        <div><a class="btn" href="@AppReleases.LatestFile">Download the app</a></div>
+        <p>Downloads the latest version from GitHub. Open the file on your phone to install it. It needs Android 7 or newer.</p>
         if (_showCode)
         {
             <p>Point the phone's camera at this code and open the link. The app has to be installed on the phone first.</p>
@@ -36,7 +38,7 @@
 </section>
 
 @code {
-    /// <summary>Whether to offer the code, which is of no use on the phone itself.</summary>
+    /// <summary>Whether to offer the app and the code that connects it, which are of no use in the app itself.</summary>
     [Parameter] public bool CanConnect { get; set; }
 
     List<ConnectedPhone>? _phones;
