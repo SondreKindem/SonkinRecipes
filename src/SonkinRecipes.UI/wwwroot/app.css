@@ -188,8 +188,13 @@ html:has(.bar .grow *) { scroll-padding-bottom: 190px; }
 .ings { background: var(--light); }
 .two .how { padding-left: 72px; }
 .how { gap: 26px; }
+.heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 16px; }
+.heading .txt { margin: -5px 0; font-size: 16px; }
 .ing { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 19px; line-height: 1.35; }
 .ing li { display: grid; grid-template-columns: 86px 1fr; gap: 14px; overflow-wrap: anywhere; }
+.app .amount { min-height: 26px; font-weight: inherit; line-height: inherit; text-align: left; text-decoration: underline dotted 2px #14302b80; text-underline-offset: 4px; }
+.app .amount:hover { text-decoration: underline solid 2px; }
+.app .btn[aria-pressed=true]:not(:disabled) { background: var(--ink); color: #fff; }
 .plain .ing li { grid-template-columns: 1fr; }
 .plain .ing b { display: none; }
 .steps { display: grid; gap: 30px; margin: 0; padding: 0; list-style: none; counter-reset: step; font-size: 22px; line-height: 1.42; }

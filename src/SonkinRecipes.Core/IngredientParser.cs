@@ -49,6 +49,12 @@ public static partial class IngredientParser
     [GeneratedRegex(@"^[\p{L}]+")]
     private static partial Regex WordPattern();
 
+    [GeneratedRegex(@"^(?:fl\.?\s*oz|fluid\s+(?:ounces?|oz))(?!\p{L})", RegexOptions.IgnoreCase)]
+    private static partial Regex FluidOunce();
+
+    /// <summary>The only unit of two words.</summary>
+    public static bool IsFluidOunce(string unit) => FluidOunce().Match(unit).Length == unit.Length && unit != "";
+
     public static Ingredient Parse(string line)
     {
         var text = line.Trim();
@@ -60,8 +66,8 @@ public static partial class IngredientParser
         rest = rest.TrimStart();
 
         string? unit = null;
-        var word = WordPattern().Match(rest).Value;
-        if (Units.Contains(word))
+        var word = FluidOunce().Match(rest) is { Success: true } two ? two.Value : WordPattern().Match(rest).Value;
+        if (Units.Contains(word) || IsFluidOunce(word))
         {
             unit = word;
             rest = rest[word.Length..].TrimStart('.', ' ', '\u00A0');
@@ -81,7 +87,12 @@ public static partial class IngredientParser
 
         var amount = i.Text[..length];
         var rest = i.Text[length..].TrimStart();
-        if (i.Unit is null) return new(amount, "", rest);
+        if (i.Unit is null)
+        {
+            // Recipes saved before fluid ounces were known have them in the food.
+            var fluid = FluidOunce().Match(rest).Value;
+            return new(amount, fluid, fluid == "" ? rest : rest[fluid.Length..].TrimStart('.', ' ', '\u00A0'));
+        }
         if (!rest.StartsWith(i.Unit, StringComparison.OrdinalIgnoreCase)) return whole;
         return new(amount, i.Unit, rest[i.Unit.Length..].TrimStart('.', ' ', '\u00A0'));
     }
