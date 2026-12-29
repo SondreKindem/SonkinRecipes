@@ -19,6 +19,10 @@ public sealed class SessionState
     }
 
     public Session? Current { get; private set; }
+
+    /// <summary>What the website is called.</summary>
+    public string SiteName => Current?.SiteName ?? SiteSettings.DefaultName;
+
     public event Action? Changed;
 
     public async Task Refresh()

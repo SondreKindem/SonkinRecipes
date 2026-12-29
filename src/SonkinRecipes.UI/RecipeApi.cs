@@ -45,6 +45,11 @@ public sealed class RecipeApi(HttpClient http)
     public Task<Recipe> Update(Recipe recipe) => Read<Recipe>(HttpMethod.Put, RecipePath(recipe.Id), Json(recipe));
     public Task Delete(string id) => Send(HttpMethod.Delete, RecipePath(id));
 
+    /// <summary>Whether this person has starred the recipe. Null when the server is too old to know about stars, or the recipe is gone.</summary>
+    public async Task<bool?> IsStarred(string id) => (await ListByIds([id])).GetValueOrDefault(id)?.Starred;
+    public Task Star(string id) => Send(HttpMethod.Put, $"{RecipePath(id)}/star");
+    public Task Unstar(string id) => Send(HttpMethod.Delete, $"{RecipePath(id)}/star");
+
     public Task<Recipe> AddImage(string recipeId, byte[] image) =>
         Read<Recipe>(HttpMethod.Post, $"{RecipePath(recipeId)}/images", new ByteArrayContent(image));
 
@@ -102,6 +107,8 @@ public sealed class RecipeApi(HttpClient http)
             throw new ApiException("These weeks are no longer shared with you.", e.Status);
         }
     }
+
+    public Task SaveSiteSettings(SiteSettings settings) => Send(HttpMethod.Put, "api/settings/site", Json(settings));
 
     public Task<SignInSettings> GetSignInSettings() => Read<SignInSettings>(HttpMethod.Get, "api/settings/sign-in");
     public Task<SignInSettings> SaveSignInSettings(SignInSettings settings) =>

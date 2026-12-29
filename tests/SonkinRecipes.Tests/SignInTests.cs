@@ -24,7 +24,7 @@ public sealed class SignInTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, weak.StatusCode);
 
         var admin = await _server.Admin();
-        Assert.Equal(new Session(false, new("Sam", true), null, true), await SessionOf(admin));
+        Assert.Equal(new Session(false, new("Sam", true), null, true, SiteSettings.DefaultName), await SessionOf(admin));
 
         var again = await _server.Browser().PostAsJsonAsync("/api/setup", new SetupRequest(TestServer.Code, "Eve", TestServer.Password));
         Assert.Equal(HttpStatusCode.BadRequest, again.StatusCode);

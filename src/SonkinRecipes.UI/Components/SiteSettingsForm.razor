@@ -1,0 +1,52 @@
+@inject RecipeApi Api
+@inject SessionState Session
+
+@* A server from before it could be named does not send its name. *@
+@if (Session.Current?.SiteName is not null)
+{
+    <form class="form" @onsubmit="Save">
+        <div class="stack">
+            <h2>Name of the website</h2>
+            <p>Everyone who uses this server sees it at the top of the page and in the browser's tab.</p>
+        </div>
+        <label>
+            Name
+            <input type="text" autocomplete="off" maxlength="@SiteSettings.MaxNameLength" placeholder="@SiteSettings.DefaultName" @bind="_name" />
+            <span class="sm">Leave it empty to use @SiteSettings.DefaultName.</span>
+        </label>
+        <ErrorNote Message="@_error" />
+        <div class="row">
+            <button type="submit" class="btn pri" disabled="@_busy">Save name</button>
+            @if (_saved)
+            {
+                <span role="status">Saved</span>
+            }
+        </div>
+    </form>
+}
+
+@code {
+    string? _name, _error;
+    bool _busy, _saved;
+
+    protected override void OnInitialized() => _name = Session.SiteName;
+
+    async Task Save()
+    {
+        _busy = true;
+        _error = null;
+        _saved = false;
+        try
+        {
+            await Api.SaveSiteSettings(new(_name));
+            await Session.Refresh();
+            _name = Session.SiteName;
+            _saved = true;
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+        _busy = false;
+    }
+}

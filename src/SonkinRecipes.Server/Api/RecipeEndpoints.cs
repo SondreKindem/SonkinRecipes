@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using SonkinRecipes.Core;
+using SonkinRecipes.Server.Auth;
 using SonkinRecipes.Server.Data;
 
 namespace SonkinRecipes.Server.Api;
@@ -12,8 +14,8 @@ public static class RecipeEndpoints
         var recipes = routes.MapGroup("/api/recipes").RequireAuthorization();
 
         // With one or more id, only those recipes.
-        recipes.MapGet("/", (RecipeStore store, string? q, string? tag, string[] id, CancellationToken cancel) =>
-            id.Length > 0 ? store.ListByIds(id, cancel) : store.List(q, tag, cancel));
+        recipes.MapGet("/", (ClaimsPrincipal person, RecipeStore store, string? q, string? tag, string[] id, CancellationToken cancel) =>
+            id.Length > 0 ? store.ListByIds(person.UserId(), id, cancel) : store.List(person.UserId(), q, tag, cancel));
 
         recipes.MapGet("/{id}", async (string id, RecipeStore store, CancellationToken cancel) =>
             await store.Get(id, cancel) is { } recipe ? Results.Ok(recipe) : Results.NotFound());
@@ -46,6 +48,16 @@ public static class RecipeEndpoints
 
         recipes.MapDelete("/{id}", async (string id, RecipeStore store, CancellationToken cancel) =>
             await store.Delete(id, cancel) ? Results.NoContent() : Results.NotFound());
+
+        // A star only counts for the person who sets it, and does not change the recipe.
+        recipes.MapPut("/{id}/star", async (string id, ClaimsPrincipal person, RecipeStore store, CancellationToken cancel) =>
+            await store.Star(person.UserId(), id, cancel) ? Results.NoContent() : Results.NotFound());
+
+        recipes.MapDelete("/{id}/star", async (string id, ClaimsPrincipal person, RecipeStore store, CancellationToken cancel) =>
+        {
+            await store.Unstar(person.UserId(), id, cancel);
+            return Results.NoContent();
+        });
 
         // The request body is the image file itself.
         recipes.MapPost("/{id}/images", async (

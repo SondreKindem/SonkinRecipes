@@ -23,6 +23,7 @@
             <button @key="recipe.Id" type="button" class="opt @Looks.Color(recipe.Color)" @onclick="() => OnPick.InvokeAsync(new() { RecipeId = recipe.Id })">
                 <Plate Recipe="recipe" />
                 <span><b>@recipe.Title</b><span class="sm">@Words.Details(recipe)</span></span>
+                <StarMark Recipe="recipe" />
             </button>
         }
     </div>

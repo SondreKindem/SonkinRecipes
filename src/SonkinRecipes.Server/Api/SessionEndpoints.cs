@@ -15,14 +15,15 @@ public static class SessionEndpoints
 
     public static void MapSession(this IEndpointRouteBuilder routes)
     {
-        routes.MapGet("/api/session", async (ClaimsPrincipal person, UserStore users, SignInSettingsStore settings, CancellationToken cancel) =>
+        routes.MapGet("/api/session", async (ClaimsPrincipal person, UserStore users, SignInSettingsStore settings, SiteSettingsStore site, CancellationToken cancel) =>
         {
             var user = person.Identity is { IsAuthenticated: true, Name: { } name } ? new SignedInUser(name, person.IsAdmin()) : null;
             return new Session(
                 user is null && !await users.Any(cancel),
                 user,
                 settings.HasProvider ? settings.Current.ProviderName ?? "your login provider" : null,
-                settings.PasswordSignIn);
+                settings.PasswordSignIn,
+                site.Name);
         });
 
         routes.MapPost("/api/setup", async (SetupRequest request, HttpContext http, UserStore users, SetupCode code, CancellationToken cancel) =>

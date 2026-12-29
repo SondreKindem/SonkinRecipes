@@ -58,6 +58,10 @@ else
                         </span>
                     }
                     <button type="button" class="btn pri" @onclick="() => _planning = true">Add to week</button>
+                    @if (_starred is { } starred)
+                    {
+                        <button type="button" class="round starring" aria-label="Star" aria-pressed="@(starred ? "true" : "false")" title="@(starred ? "Remove the star" : "Show this recipe first in your list")" @onclick="ToggleStar"><Icon Name="star" Size="24" Filled="starred" /></button>
+                    }
                     <button type="button" class="round" aria-label="Edit, delete and more" @ref="_moreButton" @onclick="() => _more = true"><Icon Name="more" Size="24" /></button>
                 </div>
                 <ErrorNote Message="@_error" />
@@ -208,6 +212,9 @@ else
     List<MenuSummary>? _menus;
     decimal _servings;
     string? _error;
+
+    /// <summary>Whether this person has starred it. Null while that is not known.</summary>
+    bool? _starred;
     bool _missing, _confirmDelete, _busy, _planning, _more;
     ElementReference _moreButton;
 
@@ -241,9 +248,11 @@ else
         if (_recipe?.Id == Id) return;
         try
         {
-            _recipe = await Api.Get(Id);
+            var (id, starred) = (Id, Api.IsStarred(Id));
+            _recipe = await Api.Get(id);
             _missing = _recipe is null;
             _servings = _recipe?.Servings is not { } usual ? 1 : CanScale && Servings > 0 ? Servings.Value : usual;
+            _starred = await starred;
         }
         catch (ApiException e)
         {
@@ -274,6 +283,23 @@ else
         {
             _error = e.Message;
         }
+    }
+
+    async Task ToggleStar()
+    {
+        if (_busy) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            await (_starred == true ? Api.Unstar(Id) : Api.Star(Id));
+            _starred = _starred != true;
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+        _busy = false;
     }
 
     async Task MarkChecked()

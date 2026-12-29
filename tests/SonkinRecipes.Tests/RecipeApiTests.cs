@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
@@ -84,7 +85,7 @@ public sealed class RecipeApiTests : IAsyncLifetime
         var db = scope.ServiceProvider.GetRequiredService<AppDb>();
         var migrator = db.GetService<IMigrator>();
         await migrator.MigrateAsync("20261227231645_Planning");
-        Assert.DoesNotContain("color", await _browser.GetStringAsync("/api/recipes"));
+        Assert.All(await db.Recipes.AsNoTracking().Select(r => r.Json).ToListAsync(), json => Assert.DoesNotContain("color", json));
         await migrator.MigrateAsync();
         var listed = (await _browser.GetFromJsonAsync<List<RecipeSummary>>("/api/recipes", RecipeJson.Options))!;
         Assert.Equal([("Grøt 2", "sage"), ("Grøt 1", "butter"), ("Grøt 0", "sky")], listed.Select(r => (r.Title, r.Color!)));

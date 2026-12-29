@@ -1,0 +1,9 @@
+@* Shows that a recipe in a list is starred. *@
+@if (Recipe.Starred == true)
+{
+    <span class="star"><Icon Name="star" Filled="true" /><span class="unseen">Starred</span></span>
+}
+
+@code {
+    [Parameter, EditorRequired] public required RecipeSummary Recipe { get; set; }
+}
