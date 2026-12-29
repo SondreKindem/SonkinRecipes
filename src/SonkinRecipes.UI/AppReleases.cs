@@ -17,6 +17,9 @@ public sealed class AppReleases(HttpClient http, string latest = AppReleases.Lat
 
     const string FileName = "sonkin-recipes.apk";
 
+    /// <summary>Always leads to the file in the latest release.</summary>
+    public const string LatestFile = $"https://github.com/SondreKindem/SonkinRecipes/releases/latest/download/{FileName}";
+
     /// <summary>How long GitHub may be silent before this gives up.</summary>
     static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 

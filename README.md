@@ -132,7 +132,7 @@ If a recipe or menu is deleted, its name stays in the plans it was used in.
 
 ## Use the Android app
 
-The app shows the recipes on your server, and other apps can share links, photos and screenshots to it. It needs Android 7 or newer and a connection to the server. Download `sonkin-recipes.apk` from the [latest release](https://github.com/SondreKindem/SonkinRecipes/releases/latest) and open it on your phone, or [build it](#build-the-android-app) yourself.
+The app shows the recipes on your server, and other apps can share links, photos and screenshots to it. It needs Android 7 or newer and a connection to the server. Open your server in the phone's browser and press **Download the app** under **Settings**, or get `sonkin-recipes.apk` from the [latest release](https://github.com/SondreKindem/SonkinRecipes/releases/latest). Then open the file on your phone. You can also [build it](#build-the-android-app) yourself.
 
 1. Type the server's address in the app. You can also press **Connect a phone** under **Settings** on a computer, and point the phone's camera at the code.
 2. Press **Sign in with the browser**. You sign in on your own server the way you always do, with Pocket ID or a password, and then let the app in.
