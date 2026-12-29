@@ -22,64 +22,52 @@ export function acceptPictures(area) {
   for (const name of Object.keys(events)) document.addEventListener(name, heard);
 }
 
-// Draws a frame on a picture. The chosen part is kept on the element, as fractions of the picture.
-export function startCrop(area) {
-  const image = area.querySelector('img'), frame = area.querySelector('span');
-  let from = null;
-  const at = event => {
-    const box = image.getBoundingClientRect();
-    const inside = value => Math.min(1, Math.max(0, value));
-    return { x: inside((event.clientX - box.left) / box.width), y: inside((event.clientY - box.top) / box.height) };
-  };
-  const show = part => {
-    area.chosen = part;
-    for (const [side, value] of Object.entries({ left: part.x, top: part.y, width: part.width, height: part.height }))
-      frame.style[side] = `${value * 100}%`;
-  };
-  show({ x: .1, y: .1, width: .8, height: .4 });
-  area.addEventListener('pointerdown', event => {
-    event.preventDefault();
-    from = at(event);
-    area.setPointerCapture(event.pointerId);
-  });
-  area.addEventListener('pointermove', event => {
-    if (!from) return;
-    const to = at(event);
-    show({ x: Math.min(from.x, to.x), y: Math.min(from.y, to.y), width: Math.abs(to.x - from.x), height: Math.abs(to.y - from.y) });
-  });
-  for (const end of ['pointerup', 'pointercancel']) area.addEventListener(end, () => from = null);
-}
-
-// Shows a picture with a frame around all of it. The corners and sides can be dragged inwards, and the frame moved.
+// Puts a frame on a picture, around all of it unless a box is given. The corners and sides can be dragged, and the frame moved.
+// There is a slider for each side too. The chosen part is kept on the element, as fractions of the picture.
 // Finishes when the picture has its size, since everything below it moves then.
-export async function startCut(area, bytes) {
-  const image = area.querySelector('img'), frame = area.querySelector('span');
-  const address = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }));
-  // The picture stays in memory for cutting, so the address is only needed once.
-  const opened = new Promise(done => image.onload = image.onerror = () => { URL.revokeObjectURL(address); done(); });
-  image.src = address;
-  let box = { left: 0, top: 0, right: 1, bottom: 1 }, drag = null;
+export async function startCut(area, bytes, box = { left: 0, top: 0, right: 1, bottom: 1 }) {
+  const image = area.querySelector('img'), frame = area.querySelector('.cut span'), touched = area.querySelector('.cut');
+  const sliders = [...area.querySelectorAll('input[type=range]')];
+  let drag = null, opened;
+  if (bytes) {
+    const address = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }));
+    // The picture stays in memory for cutting, so the address is only needed once.
+    opened = new Promise(done => image.onload = image.onerror = () => { URL.revokeObjectURL(address); done(); });
+    image.src = address;
+  }
   const show = next => {
     box = next;
     area.chosen = { x: box.left, y: box.top, width: box.right - box.left, height: box.bottom - box.top };
     Object.assign(frame.style, { left: `${box.left * 100}%`, top: `${box.top * 100}%`, width: `${area.chosen.width * 100}%`, height: `${area.chosen.height * 100}%` });
+    for (const slider of sliders) {
+      const { side } = slider.dataset, away = Math.round((side === 'left' || side === 'top' ? box[side] : 1 - box[side]) * 100);
+      slider.value = away;
+      slider.ariaValueText = `${away}%`;
+    }
   };
   show(box);
   const limit = (value, low, high) => Math.min(high, Math.max(low, value));
-  area.onpointerdown = event => {
+  for (const slider of sliders) {
+    slider.oninput = () => {
+      const { side } = slider.dataset, away = slider.value / 100;
+      show({ ...box, [side]: { left: () => limit(away, 0, box.right - .1), top: () => limit(away, 0, box.bottom - .1),
+        right: () => limit(1 - away, box.left + .1, 1), bottom: () => limit(1 - away, box.top + .1, 1) }[side]() });
+    };
+  }
+  touched.onpointerdown = event => {
     const size = image.getBoundingClientRect();
     const x = event.clientX - size.left, y = event.clientY - size.top;
-    // A fingertip is wide, but in a small frame both sides still have to be reachable.
+    // A fingertip is wide, but in a small frame both sides still have to be reachable. Outside the frame, everything counts as its edge.
     const near = (at, low, high) => {
-      const reach = Math.min(32, (high - low) / 3);
+      const reach = Math.min(48, (high - low) / 3);
       return at < low + reach ? 'low' : at > high - reach ? 'high' : null;
     };
     const across = near(x, box.left * size.width, box.right * size.width), down = near(y, box.top * size.height, box.bottom * size.height);
     event.preventDefault();
     drag = { x, y, size, box, sides: { left: across === 'low', right: across === 'high', top: down === 'low', bottom: down === 'high' } };
-    area.setPointerCapture(event.pointerId);
+    touched.setPointerCapture(event.pointerId);
   };
-  area.onpointermove = event => {
+  touched.onpointermove = event => {
     if (!drag) return;
     const { size, sides, box: from } = drag, least = { x: 40 / size.width, y: 40 / size.height };
     const dx = (event.clientX - size.left - drag.x) / size.width, dy = (event.clientY - size.top - drag.y) / size.height;
@@ -95,7 +83,7 @@ export async function startCut(area, bytes) {
       show({ left: from.left + mx, right: from.right + mx, top: from.top + my, bottom: from.bottom + my });
     }
   };
-  area.onpointerup = area.onpointercancel = () => drag = null;
+  touched.onpointerup = touched.onpointercancel = () => drag = null;
   await opened;
 }
 

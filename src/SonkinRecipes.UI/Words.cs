@@ -6,6 +6,8 @@ namespace SonkinRecipes.UI;
 /// <summary>Numbers as people say them.</summary>
 public static class Words
 {
+    public static string Found(int recipes) => recipes switch { 0 => "No recipes match", 1 => "1 recipe", _ => $"{recipes} recipes" };
+
     public static string? Minutes(decimal? minutes)
     {
         if (minutes is not { } total) return null;

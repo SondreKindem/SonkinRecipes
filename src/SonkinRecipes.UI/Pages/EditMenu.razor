@@ -36,12 +36,12 @@ else
                         {
                             var name = NameOf(dish);
                             var recipe = _recipes.GetValueOrDefault(dish.RecipeId ?? "");
-                            <div class="pick @(recipe is null ? "mist" : Looks.Color(recipe.Color))">
+                            <div @key="_keys.GetOrCreateValue(dish)" class="pick @(recipe is null ? "mist" : Looks.Color(recipe.Color))">
                                 <Plate Recipe="recipe" />
                                 <b>@name</b>
                                 <span class="tools">
-                                    <button type="button" class="x" aria-label="Move @name up" disabled="@(!CanMove(section, dish, -1))" @onclick="() => Move(section, dish, -1)"><Icon Name="up" /></button>
-                                    <button type="button" class="x" aria-label="Move @name down" disabled="@(!CanMove(section, dish, 1))" @onclick="() => Move(section, dish, 1)"><Icon Name="down" /></button>
+                                    <button type="button" class="x" aria-label="Move @name up" aria-disabled="@(CanMove(section, dish, -1) ? null : "true")" @onclick="() => Move(section, dish, -1)"><Icon Name="up" /></button>
+                                    <button type="button" class="x" aria-label="Move @name down" aria-disabled="@(CanMove(section, dish, 1) ? null : "true")" @onclick="() => Move(section, dish, 1)"><Icon Name="down" /></button>
                                     <button type="button" class="x" aria-label="Remove @name" @onclick="() => Remove(section, dish)"><Icon Name="close" /></button>
                                 </span>
                             </div>
@@ -82,6 +82,9 @@ else
     Menu? _menu;
     Dictionary<string, RecipeSummary> _recipes = [];
     MenuSection? _adding;
+
+    // Two dishes with the same words count as equal, and the page has to tell them apart to move the right one.
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<Dish, object> _keys = [];
     string? _error;
     bool _changed, _busy, _missing, _conflict;
 
@@ -159,6 +162,7 @@ else
     /// <summary>Moves a dish one place, and on into the course beside this one when it is at the end.</summary>
     void Move(MenuSection section, Dish dish, int step)
     {
+        if (!CanMove(section, dish, step)) return;
         var index = IndexOf(section, dish);
         section.Items.RemoveAt(index);
         if (index + step >= 0 && index + step <= section.Items.Count) section.Items.Insert(index + step, dish);

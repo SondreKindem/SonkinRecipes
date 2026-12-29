@@ -29,7 +29,7 @@
     @if (_cropping is { } original)
     {
         <div class="paste">
-            <p>Draw a frame around the dish.</p>
+            <p>Drag the corners so only the dish is inside.</p>
             @if (Originals.Count > 1)
             {
                 <div class="row">
@@ -39,7 +39,7 @@
                     }
                 </div>
             }
-            <div class="crop" @key="original" @ref="_area"><img src="@UrlOf(original)" alt="The original" draggable="false" /><span></span></div>
+            <PictureFrame @key="original" @ref="_frame" Url="@UrlOf(original)" Alt="The original" />
             <div class="row">
                 <button type="button" class="btn pri" @onclick="Crop">Use this part</button>
                 <button type="button" class="btn" @onclick="() => _cropping = null">Cancel</button>
@@ -52,6 +52,9 @@
 @code {
     const int LongestSide = 1600;
 
+    /// <summary>Where the frame is at first, as fractions of the picture. The dish is often at the top of a page.</summary>
+    static readonly object StartBox = new { left = .1, top = .1, right = .9, bottom = .5 };
+
     /// <summary>A stored recipe, or the draft of an import.</summary>
     [Parameter, EditorRequired] public required Recipe Recipe { get; set; }
     [Parameter] public string? ImportId { get; set; }
@@ -61,7 +64,7 @@
     string? _newUrl, _error;
     bool _removed, _reading;
     RecipeImage? _cropping, _started;
-    ElementReference _area;
+    PictureFrame? _frame;
     IJSObjectReference? _module;
 
     List<RecipeImage> Originals => Recipe.Images?.Where(i => i.Role == ImageRoles.Original && i.File is not null).ToList() ?? [];
@@ -94,7 +97,7 @@
         try
         {
             _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SonkinRecipes.UI/pictures.js");
-            await _module.InvokeVoidAsync("startCrop", _area);
+            await _module.InvokeVoidAsync("startCut", _frame!.Area, null, StartBox);
         }
         catch (JSException)
         {
@@ -119,14 +122,14 @@
         byte[]? part = null;
         try
         {
-            part = await _module!.InvokeAsync<byte[]?>("crop", _area, LongestSide);
+            part = await _module!.InvokeAsync<byte[]?>("crop", _frame!.Area, LongestSide);
         }
         catch (JSException)
         {
             // Treated like a frame that is too small, since a new one may work.
         }
         if (part is not null) await Use(part);
-        else _error = "Draw a larger frame first.";
+        else _error = "Make the frame larger first.";
     }
 
     Task Use(byte[] picture)

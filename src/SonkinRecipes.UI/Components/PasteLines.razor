@@ -2,7 +2,7 @@
 @if (_open)
 {
     <div class="paste">
-        <label>@Label<textarea rows="6" @bind="_text"></textarea></label>
+        <label>@Label<textarea rows="6" @ref="_field" @bind="_text"></textarea></label>
         <div class="row">
             <button type="button" class="btn pri" @onclick="Add">Add lines</button>
             <button type="button" class="btn" @onclick="Close">Cancel</button>
@@ -11,15 +11,25 @@
 }
 else
 {
-    <button type="button" class="btn" @onclick="() => _open = true">Paste a list</button>
+    <button type="button" class="btn" @onclick="Open">Paste a list</button>
 }
 
 @code {
     [Parameter, EditorRequired] public required string Label { get; set; }
     [Parameter] public EventCallback<List<string>> OnLines { get; set; }
 
-    bool _open;
+    ElementReference _field;
+    bool _open, _opened;
     string _text = "";
+
+    void Open() => _open = _opened = true;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_opened) return;
+        _opened = false;
+        await _field.FocusAsync();
+    }
 
     async Task Add()
     {

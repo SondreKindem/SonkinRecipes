@@ -13,6 +13,7 @@
 @if (_tab == Tab.Recipes)
 {
     <SearchBox Value="@_search" ValueChanged="Search" />
+    <p class="unseen" role="status">@(_search == "" || _recipes is null ? "" : Words.Found(_recipes.Count))</p>
     @if (_recipes is { Count: 0 })
     {
         <p>@(_search == "" ? "There are no recipes yet." : "No recipes match.")</p>
@@ -22,7 +23,7 @@
         {
             <button @key="recipe.Id" type="button" class="opt @Looks.Color(recipe.Color)" @onclick="() => OnPick.InvokeAsync(new() { RecipeId = recipe.Id })">
                 <Plate Recipe="recipe" />
-                <span><b>@recipe.Title</b><span class="sm">@Words.Details(recipe)</span></span>
+                <span><b lang="@recipe.Language">@recipe.Title</b><span class="sm">@Words.Details(recipe)</span></span>
                 <StarMark Recipe="recipe" />
             </button>
         }

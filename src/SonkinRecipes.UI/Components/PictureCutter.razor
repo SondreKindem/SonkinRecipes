@@ -4,7 +4,7 @@
 @inject ILogger<PictureCutter> Logger
 
 <section class="stack">
-    <h2>What should be read?</h2>
+    <h2 tabindex="-1" @ref="_title">What should be read?</h2>
     <p>Drag the corners so only the recipe is inside.</p>
     <p class="unseen" role="status">@Doing</p>
     @if (Pictures.Count > 1)
@@ -20,7 +20,7 @@
     @for (var i = 0; i < Pictures.Count; i++)
     {
         var at = i;
-        <div class="cut" hidden="@(at != _shown)" @key="Pictures[at]" @ref="_areas[at]"><img alt="Picture @(at + 1)" draggable="false" /><span><i></i><i></i><i></i><i></i></span></div>
+        <PictureFrame @key="Pictures[at]" @ref="_frames[at]" Alt="@($"Picture {at + 1}")" Hidden="at != _shown" />
     }
     <div class="row">
         <button type="button" class="btn pri" disabled="@(Doing is not null)" @onclick="Done">@(Doing ?? (Pictures.Count == 1 ? "Read this" : $"Read all {Pictures.Count} pictures"))</button>
@@ -37,7 +37,8 @@
     [Parameter] public EventCallback<List<byte[]>> OnDone { get; set; }
     [Parameter] public EventCallback OnCancel { get; set; }
 
-    ElementReference[] _areas = [];
+    ElementReference _title;
+    PictureFrame[] _frames = [];
     IReadOnlyList<byte[]>? _laidOut, _started;
     IJSObjectReference? _module;
     int _shown;
@@ -53,7 +54,7 @@
         // The page around this can render again at any time, and the elements are only handed over once.
         if (ReferenceEquals(_laidOut, Pictures)) return;
         _laidOut = Pictures;
-        _areas = new ElementReference[Pictures.Count];
+        _frames = new PictureFrame[Pictures.Count];
         _shown = 0;
         _opening = true;
     }
@@ -64,8 +65,10 @@
         _started = Pictures;
         try
         {
+            // What had the focus is gone, since this takes the place of choosing pictures.
+            await _title.FocusAsync(preventScroll: true);
             _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/SonkinRecipes.UI/pictures.js");
-            for (var i = 0; i < Pictures.Count; i++) await _module.InvokeVoidAsync("startCut", _areas[i], Pictures[i]);
+            for (var i = 0; i < Pictures.Count; i++) await _module.InvokeVoidAsync("startCut", _frames[i].Area, Pictures[i]);
         }
         catch (JSException e)
         {
@@ -97,7 +100,7 @@
         {
             try
             {
-                parts.Add((_module is null ? null : await _module.InvokeAsync<byte[]?>("cut", _areas[i], LongestSide)) ?? Pictures[i]);
+                parts.Add((_module is null ? null : await _module.InvokeAsync<byte[]?>("cut", _frames[i].Area, LongestSide)) ?? Pictures[i]);
             }
             catch (JSException e)
             {

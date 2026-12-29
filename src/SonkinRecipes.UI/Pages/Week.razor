@@ -16,7 +16,7 @@
 @if (_week is { } week)
 {
     <div class="wrap head weekhead">
-        <div class="named">
+        <div class="named" aria-live="polite" aria-atomic="true">
             <h1>@week.Name</h1>
             <p>@week.Dates</p>
         </div>
@@ -94,7 +94,7 @@ else if (_open is { } entry && _week is not null)
             <div class="row between">
                 <span>Cook for</span>
                 <span class="step">
-                    <button type="button" aria-label="Fewer servings" disabled="@(_busy || servings <= 1)" @onclick="() => Cook(entry, Math.Max(1, servings - 1))"><Icon Name="minus" Size="18" /></button>
+                    <button type="button" aria-label="Fewer servings" disabled="@_busy" aria-disabled="@(servings <= 1 ? "true" : null)" @onclick="() => Cook(entry, Math.Max(1, servings - 1))"><Icon Name="minus" Size="18" /></button>
                     <span aria-live="polite">@Words.Servings(servings)</span>
                     <button type="button" aria-label="More servings" disabled="@_busy" @onclick="() => Cook(entry, servings + 1)"><Icon Name="plus" Size="18" /></button>
                 </span>
@@ -229,7 +229,7 @@ else if (_open is { } entry && _week is not null)
                 <Plate Recipe="recipe" />
             }
             <span>
-                <b>@week.TitleOf(entry)</b>
+                <b lang="@recipe?.Language">@week.TitleOf(entry)</b>
                 @if (week.DetailsOf(entry) is { Length: > 0 } details)
                 {
                     <span class="sm">@details</span>
@@ -241,7 +241,7 @@ else if (_open is { } entry && _week is not null)
     RenderFragment AddButton(DateOnly? day, string? meal, string? label) => __builder =>
     {
         <button type="button" class="slot free @(_moving is null ? "" : "target")" disabled="@_busy"
-                aria-label="@(_moving is null ? "Add" : "Move") to @(day is { } d ? $"{PlannedWeek.DayName(d)}, {label!.ToLowerInvariant()}" : "any day this week")"
+                aria-label="@(_moving is null ? "Add to" : "Move here, to") @(day is { } d ? $"{PlannedWeek.DayName(d)}, {label!.ToLowerInvariant()}" : "any day this week")"
                 @onclick="() => Choose(day, meal)">
             @if (_moving is null)
             {

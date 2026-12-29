@@ -146,6 +146,6 @@ public sealed class RecipeStore(AppDb db, ImageStore images, PlanningStore plann
         if (snippet.Length > 300) snippet = snippet[..300];
         return new(r.Id, r.Title, snippet == "" ? null : snippet, r.Cover()?.Id,
             r.TotalMinutes ?? (r.PrepMinutes + r.CookMinutes) ?? r.CookMinutes ?? r.PrepMinutes,
-            r.Servings, r.Tags ?? [], !r.HasStructure(), r.Color);
+            r.Servings, r.Tags ?? [], !r.HasStructure(), r.Color, Language: RecipeLanguage.Of(r));
     }
 }
