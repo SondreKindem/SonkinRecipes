@@ -1,0 +1,29 @@
+@inject UnitChoice Units
+
+@* One thing to buy, with a box to tick. *@
+<label class="buy">
+    <input type="checkbox" checked="@Ticked" disabled="@Disabled" @ref="_box" @onchange="e => OnTick.InvokeAsync(e.Value is true)" />
+    <span>
+        <b lang="@Row.Items[0].Language">@Row.Name</b>
+        @if (ShowRecipes && Row.Recipes is { Count: > 0 } recipes)
+        {
+            <span class="sm"><span class="unseen">, for </span>@string.Join(", ", recipes)</span>
+        }
+    </span>
+    @if (Row.Amount(Units.System) is { Length: > 0 } amount)
+    {
+        <span class="much"><span class="unseen">, </span>@amount</span>
+    }
+</label>
+
+@code {
+    [Parameter, EditorRequired] public required ShoppingRow Row { get; set; }
+    [Parameter] public bool Ticked { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public bool ShowRecipes { get; set; } = true;
+    [Parameter] public EventCallback<bool> OnTick { get; set; }
+
+    ElementReference _box;
+
+    public ValueTask Focus() => _box.FocusAsync(preventScroll: true);
+}

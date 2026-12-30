@@ -15,7 +15,7 @@ partial class AppDbModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228224118_Stars";
+    public override string LastMigrationId => "20261230154153_ShoppingLists";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -131,6 +131,20 @@ partial class AppDbModelSnapshot : ModelSnapshot
                 b.ToTable("Settings");
             });
 
+        modelBuilder.Entity("SonkinRecipes.Server.Data.ShoppingListRow", b =>
+            {
+                b.Property<string>("OwnerId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Json")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("OwnerId");
+
+                b.ToTable("ShoppingLists");
+            });
+
         modelBuilder.Entity("SonkinRecipes.Server.Data.StarRow", b =>
             {
                 b.Property<string>("UserId")
@@ -224,6 +238,15 @@ partial class AppDbModelSnapshot : ModelSnapshot
                 b.HasOne("SonkinRecipes.Server.Data.UserRow", null)
                     .WithMany()
                     .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
+        modelBuilder.Entity("SonkinRecipes.Server.Data.ShoppingListRow", b =>
+            {
+                b.HasOne("SonkinRecipes.Server.Data.UserRow", null)
+                    .WithMany()
+                    .HasForeignKey("OwnerId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
             });

@@ -29,6 +29,10 @@ else
         }
         <div class="row acts">
             <button type="button" class="btn pri" @onclick="() => _planning = true">Add to week</button>
+            @if (_recipes.Count > 0)
+            {
+                <button type="button" class="btn" @onclick="() => _shopping = true">Add to shopping list</button>
+            }
             <button type="button" class="round" aria-label="Edit or delete" @ref="_moreButton" @onclick="() => _more = true"><Icon Name="more" Size="24" /></button>
         </div>
         <ErrorNote Message="@_error" />
@@ -84,6 +88,10 @@ else
 {
     <AddToWeek Entry="new() { MenuId = Id }" OnClose="() => _planning = false" />
 }
+@if (_shopping)
+{
+    <AddToShopping Dishes="@_menu!.Dishes().Where(d => d.RecipeId is not null).Select(d => new ShoppingDish(d.RecipeId!, d.Servings ?? _menu.Servings)).ToList()" OnClose="() => _shopping = false" />
+}
 
 @code {
     [Parameter] public required string Id { get; set; }
@@ -91,7 +99,7 @@ else
     Menu? _menu;
     Dictionary<string, RecipeSummary> _recipes = [];
     string? _error;
-    bool _missing, _confirmDelete, _busy, _planning, _more;
+    bool _missing, _confirmDelete, _busy, _planning, _shopping, _more;
     ElementReference _moreButton;
 
     protected override async Task OnParametersSetAsync()

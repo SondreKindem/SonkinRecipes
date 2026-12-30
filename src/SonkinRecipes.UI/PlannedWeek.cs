@@ -56,6 +56,22 @@ public sealed class PlannedWeek
         return string.Join(", ", new[] { details, servings, entry.Note }.Where(t => !string.IsNullOrEmpty(t)));
     }
 
+    /// <summary>Every recipe in the week, also those inside menus, in the order they will be cooked. In this week, those from before today start switched off.</summary>
+    public async Task<List<ShoppingDish>> ToShopFor(RecipeApi api, DateOnly today)
+    {
+        var menus = (await Task.WhenAll(Entries.Select(e => e.MenuId).OfType<string>().Distinct().Select(api.GetMenu))).OfType<Menu>().ToDictionary(m => m.Id);
+        return Entries.OrderBy(e => e.Date ?? DateOnly.MaxValue).ThenBy(e => Meals.ToList().IndexOf(e.Meal?.ToLowerInvariant())).SelectMany(DishesOf).ToList();
+
+        IEnumerable<ShoppingDish> DishesOf(PlannedMeal entry)
+        {
+            var day = entry.Date is { } date ? DayName(date)[..3] : null;
+            var past = entry.Date < today && Start == WeekPlan.StartOf(today);
+            if (entry.RecipeId is { } recipe) return [new(recipe, entry.Servings, day, past)];
+            return menus.GetValueOrDefault(entry.MenuId ?? "") is not { } menu ? []
+                : menu.Dishes().Where(d => d.RecipeId is not null).Select(d => new ShoppingDish(d.RecipeId!, entry.Servings ?? d.Servings ?? menu.Servings, day, past));
+        }
+    }
+
     public string Name => $"Week {ISOWeek.GetWeekOfYear(Start.ToDateTime(default))}";
     public string Dates => $"{DayAndMonth(Start)} to {DayAndMonth(Start.AddDays(6))}";
 

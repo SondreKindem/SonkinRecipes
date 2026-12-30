@@ -1,0 +1,235 @@
+@page "/shopping"
+@implements IDisposable
+@inject RecipeApi Api
+@inject WeekChoice Choice
+@inject UnitChoice Units
+
+<PageTitle>Shopping list</PageTitle>
+@if (_error is not null)
+{
+    <div class="wrap"><ErrorNote Message="@_error" /></div>
+}
+@if (Choice.Owners.Count > 0)
+{
+    <div class="wrap whose"><WeekOwners Thing="list" OnChange="Reload" /></div>
+}
+@if (_items is { } items)
+{
+    var rows = ShoppingRow.Combine(items);
+    var (left, done) = (rows.Where(r => !r.Done).ToList(), rows.Where(r => r.Done).ToList());
+    <div class="wrap head">
+        <div class="named">
+            <h1>Shopping list</h1>
+            <p aria-live="polite">@(left.Count > 0 ? $"{left.Count} left to buy" : done.Count > 0 ? "Everything is ticked off" : "")</p>
+        </div>
+        @if (rows.Count > 0)
+        {
+            <button type="button" class="round" aria-label="Empty the list" title="Empty the list" @ref="_emptyButton" @onclick="() => _emptying = true"><Icon Name="more" Size="24" /></button>
+        }
+    </div>
+    <div class="wrap shop">
+        <form class="inline" @onsubmit="Write">
+            <label><span class="unseen">Something else to buy</span><input type="text" placeholder="Such as 2 l milk" autocomplete="off" enterkeyhint="done" maxlength="@ShoppingRules.MaxNameLength" @bind="_text" @bind:event="oninput" /></label>
+            <button class="btn">Add</button>
+        </form>
+        @if (rows.Count == 0)
+        {
+            <p>Nothing to buy. Open a recipe, a menu or your <a href="week">week</a>, and press “Add to shopping list”.</p>
+        }
+        @if (left.Count > 0)
+        {
+            @Lines(left)
+        }
+        @if (done.Count > 0)
+        {
+            <div class="heading">
+                <h2>Ticked off</h2>
+                <button type="button" class="txt" @onclick="() => Remove(done)">Remove these</button>
+            </div>
+            @Lines(done)
+        }
+    </div>
+}
+@if (_emptying)
+{
+    <Dialog Title="Empty the list?" Beside="_emptyButton" OnClose="() => _emptying = false">
+        <p>Everything on the list is removed, also what is not bought yet.</p>
+        <button type="button" class="btn danger" @onclick="Empty">Remove everything</button>
+        <button type="button" class="btn" @onclick="() => _emptying = false">Keep it</button>
+    </Dialog>
+}
+
+@code {
+    /// <summary>How often to look for what others in the shop have ticked off.</summary>
+    static readonly TimeSpan Interval = TimeSpan.FromSeconds(15);
+
+    List<ShoppingItem>? _items;
+    string? _owner, _error;
+    string _text = "";
+    bool _emptying;
+    ElementReference _emptyButton;
+
+    /// <summary>Counts the changes made here. An answer from the server is only shown when nothing was changed since it was asked for.</summary>
+    int _version;
+
+    /// <summary>Changes are sent one at a time, so that the last answer has them all.</summary>
+    readonly SemaphoreSlim _sending = new(1);
+    readonly CancellationTokenSource _closed = new();
+    readonly Dictionary<(string, bool), ShoppingLine> _lines = [];
+    (string Key, bool Done)? _focus;
+
+    RenderFragment Lines(List<ShoppingRow> rows) => @<ul class="buys" role="list">
+        @foreach (var row in rows)
+        {
+            <li @key="(row.Key, row.Done)" class="@(row.Done ? "done" : "")">
+                <ShoppingLine Row="row" Ticked="row.Done" OnTick="on => Tick(rows, row, on)" @ref="_lines[(row.Key, row.Done)]" />
+                <button type="button" class="x" aria-label="Remove @row.Name" @onclick="() => Remove([row])"><Icon Name="close" /></button>
+            </li>
+        }
+    </ul>;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Units.Load();
+        try
+        {
+            await Choice.Load();
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+            return;
+        }
+        await Reload();
+        _ = Follow();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focus is not { } next) return;
+        _focus = null;
+        if (_lines.GetValueOrDefault(next) is { } line) await line.Focus();
+    }
+
+    async Task Reload()
+    {
+        (_items, _error, _owner) = (null, null, Choice.Owner?.Id);
+        try
+        {
+            await Get();
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+    }
+
+    async Task Get()
+    {
+        var (version, owner) = (_version, _owner);
+        var list = await Api.GetShoppingList(owner);
+        if (version != _version || owner != _owner) return;
+        _items = list?.Items;
+        if (list is null) _error = Words.NoShoppingList(Choice.Owner);
+    }
+
+    async Task Follow()
+    {
+        using var timer = new PeriodicTimer(Interval);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_closed.Token))
+            {
+                if (_items is null) continue;
+                try
+                {
+                    await Get();
+                    StateHasChanged();
+                }
+                catch (ApiException)
+                {
+                    // Shops often have no signal. The list on the screen is still useful, and this tries again soon.
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    Task Tick(List<ShoppingRow> among, ShoppingRow row, bool done)
+    {
+        // The row moves to the other part of the list. Whoever uses a keyboard goes on from the next one.
+        var place = among.IndexOf(row);
+        _focus = among.ElementAtOrDefault(place + 1) is { } next ? (next.Key, next.Done) : place > 0 ? (among[place - 1].Key, row.Done) : (row.Key, done);
+        var ids = IdsOf([row]);
+        return Change(items => items.Select(i => ids.Contains(i.Id) ? i with { Done = done } : i), owner => Api.TickShopping(ids, done, owner));
+    }
+
+    Task Remove(List<ShoppingRow> rows)
+    {
+        var ids = IdsOf(rows);
+        return Change(items => items.Where(i => !ids.Contains(i.Id)), owner => Api.RemoveFromShoppingList(ids, owner));
+    }
+
+    Task Empty()
+    {
+        _emptying = false;
+        return Remove(ShoppingRow.Combine(_items!));
+    }
+
+    async Task Write()
+    {
+        var text = _text.Trim();
+        if (text == "") return;
+        _text = "";
+        if (!await Change(items => items, owner => Api.AddToShoppingList([ShoppingItem.Parse(text)], owner)) && _text == "") _text = text;
+    }
+
+    static List<string> IdsOf(IEnumerable<ShoppingRow> rows) => rows.SelectMany(r => r.Items).Select(i => i.Id).ToList();
+
+    /// <summary>Shows a change at once and then sends it, because a shop is no place to wait. If that fails, the list goes back to what the server has.</summary>
+    async Task<bool> Change(Func<List<ShoppingItem>, IEnumerable<ShoppingItem>> show, Func<string?, Task<ShoppingList>> send)
+    {
+        var (version, owner, before) = (++_version, _owner, _items!);
+        _items = show(before).ToList();
+        _error = null;
+        await _sending.WaitAsync();
+        try
+        {
+            var list = await send(owner);
+            if (version == _version && owner == _owner) _items = list.Items;
+            return true;
+        }
+        catch (ApiException e)
+        {
+            if (owner != _owner) return false;
+            _error = e.Message;
+            await Restore(before);
+            return false;
+        }
+        finally
+        {
+            _sending.Release();
+        }
+    }
+
+    async Task Restore(List<ShoppingItem> before)
+    {
+        _version++;
+        try
+        {
+            await Get();
+        }
+        catch (ApiException)
+        {
+            _items = before;
+        }
+    }
+
+    public void Dispose()
+    {
+        _closed.Cancel();
+        _closed.Dispose();
+    }
+}

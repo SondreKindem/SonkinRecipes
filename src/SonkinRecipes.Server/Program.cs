@@ -19,6 +19,7 @@ builder.Services.AddSingleton<ImageStore>();
 builder.Services.AddSingleton<SiteSettingsStore>();
 builder.Services.AddScoped<RecipeStore>();
 builder.Services.AddScoped<PlanningStore>();
+builder.Services.AddScoped<ShoppingStore>();
 builder.Services.AddSignIn();
 builder.Services.AddImports();
 builder.Services.ConfigureHttpJsonOptions(options => RecipeJson.Configure(options.SerializerOptions));
@@ -73,6 +74,7 @@ app.MapPhones();
 app.MapSettings();
 app.MapRecipes();
 app.MapPlanning();
+app.MapShopping();
 app.MapImports();
 app.MapGroup("/api").MapFallback(() => Results.NotFound());
 app.MapRazorComponents<App>()

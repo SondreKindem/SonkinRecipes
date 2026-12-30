@@ -1,0 +1,182 @@
+@inject RecipeApi Api
+@inject WeekChoice Choice
+@inject UnitChoice Units
+
+@* Chooses which ingredients of one or more recipes go on the shopping list. *@
+<Dialog Title="@(_added is null ? "Add to shopping list" : "Added")" OnClose="OnClose">
+    <ErrorNote Message="@_error" />
+    @if (_added is { } added)
+    {
+        <p role="status">@(added == 1 ? "1 ingredient is" : $"{added} ingredients are") on @(Choice.Owner is { } owner ? Words.Whose(owner, Choice.Owners) : "your") shopping list now.</p>
+        <a class="btn pri" href="shopping">Open the list</a>
+        <button type="button" class="btn" @onclick="OnClose">Stay here</button>
+    }
+    else
+    {
+        @if (!FromWeek)
+        {
+            <WeekOwners Disabled="_busy" Thing="list" OnChange="Load" />
+        }
+        @if (_ready)
+        {
+            @if (_dishes.Count > 1)
+            {
+                <div class="row tags" role="group" aria-label="Recipes to shop for">
+                    @foreach (var dish in _dishes)
+                    {
+                        <button type="button" class="tag" aria-pressed="@(dish.On ? "true" : "false")" @onclick="() => dish.On = !dish.On">
+                            <span>@(dish.Day is null ? "" : $"{dish.Day}: ")<span lang="@RecipeLanguage.Of(dish.Recipe)">@dish.Recipe.Title</span></span>
+                        </button>
+                    }
+                </div>
+                @if (_dishes.Any(d => d.Skipped))
+                {
+                    <p class="sm">Days that have passed start switched off.</p>
+                }
+            }
+            @if (_bare.Count > 0)
+            {
+                <p class="sm">No ingredients are listed for @string.Join(", ", _bare).</p>
+            }
+            @if (Fresh.Count > 0)
+            {
+                <div class="heading">
+                    <span aria-live="polite">@Fresh.Count(IsTicked) of @Fresh.Count chosen</span>
+                    <button type="button" class="txt" @onclick="TickAll">@(Fresh.All(IsTicked) ? "Choose none" : "Choose all")</button>
+                </div>
+                @Lines(Fresh)
+            }
+            @if (Already.Count > 0)
+            {
+                <h3>On the list already</h3>
+                @Lines(Already)
+            }
+            @if (Fresh.Count + Already.Count == 0 && (_bare.Count == 0 || _dishes.Count > 0))
+            {
+                <p>@(_dishes.Count == 0 ? "There are no recipes here to shop for." : "Choose a recipe to see its ingredients.")</p>
+            }
+            else if (Fresh.Count + Already.Count > 0)
+            {
+                <div class="foot">
+                    <button type="button" class="btn pri" disabled="@(_busy || Chosen.Count == 0)" @onclick="Add">@(Chosen.Count == 0 ? "Nothing chosen" : $"Add {Chosen.Count} to the list")</button>
+                </div>
+            }
+        }
+        else if (_error is null)
+        {
+            <p role="status">Getting the ingredients…</p>
+        }
+    }
+</Dialog>
+
+@code {
+    [Parameter, EditorRequired] public required IReadOnlyList<ShoppingDish> Dishes { get; set; }
+
+    /// <summary>The list then belongs to whoever has the week, and cannot be changed here.</summary>
+    [Parameter] public bool FromWeek { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    sealed class Choosable(Recipe recipe, ShoppingDish dish)
+    {
+        public Recipe Recipe => recipe;
+        public string? Day => dish.Day;
+        public bool Skipped => dish.Skipped;
+        public bool On { get; set; } = !dish.Skipped;
+        public List<ShoppingItem> Items { get; } = ShoppingItem.From(recipe, dish.Servings).ToList();
+    }
+
+    List<Choosable> _dishes = [];
+
+    /// <summary>The recipes that are only a description.</summary>
+    List<string> _bare = [];
+
+    /// <summary>What is on the list now, by recipe, so that adding a week again only suggests what is new in it.</summary>
+    HashSet<(string?, string)> _there = [];
+
+    /// <summary>The rows that are not the way they started. It goes by food, so switching a recipe off and on forgets nothing.</summary>
+    readonly HashSet<(string Key, bool Already)> _changed = [];
+    int? _added;
+    string? _error;
+    bool _ready, _busy;
+
+    List<ShoppingRow> Fresh => Rows(false);
+    List<ShoppingRow> Already => Rows(true);
+    List<ShoppingRow> Chosen => Fresh.Concat(Already).Where(IsTicked).ToList();
+
+    /// <summary>Done stands for being on the list already.</summary>
+    List<ShoppingRow> Rows(bool already) => ShoppingRow.Combine(_dishes.Where(d => d.On).SelectMany(d => d.Items)
+        .Where(i => _there.Contains((i.RecipeId, i.FoodKey)) == already).Select(i => i with { Done = already }));
+
+    bool IsTicked(ShoppingRow row) => _changed.Contains((row.Key, row.Done)) == row.Done;
+
+    void Tick(ShoppingRow row, bool on)
+    {
+        if (on == row.Done) _changed.Add((row.Key, row.Done));
+        else _changed.Remove((row.Key, row.Done));
+    }
+
+    void TickAll()
+    {
+        var on = !Fresh.All(IsTicked);
+        foreach (var row in Fresh) Tick(row, on);
+    }
+
+    RenderFragment Lines(List<ShoppingRow> rows) => @<ul class="buys" role="list">
+        @foreach (var row in rows)
+        {
+            <li @key="(row.Key, row.Done)"><ShoppingLine Row="row" Ticked="IsTicked(row)" ShowRecipes="_dishes.Count > 1" OnTick="on => Tick(row, on)" /></li>
+        }
+    </ul>;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Units.Load();
+        await Load();
+    }
+
+    async Task Load()
+    {
+        _error = null;
+        _ready = false;
+        try
+        {
+            // A week already knows whose it is.
+            if (!FromWeek) await Choice.Load();
+            if (await Api.GetShoppingList(Choice.Owner?.Id) is not { } list)
+            {
+                _error = Words.NoShoppingList(Choice.Owner);
+                return;
+            }
+            _there = list.Items.Select(i => (i.RecipeId, i.FoodKey)).ToHashSet();
+            if (_dishes.Count == 0 && _bare.Count == 0)
+            {
+                var recipes = (await Task.WhenAll(Dishes.Select(d => d.RecipeId).Distinct().Select(Api.Get))).OfType<Recipe>().ToDictionary(r => r.Id);
+                var all = Dishes.Where(d => recipes.ContainsKey(d.RecipeId)).Select(d => new Choosable(recipes[d.RecipeId], d)).ToList();
+                _dishes = all.Where(d => d.Items.Count > 0).ToList();
+                _bare = all.Where(d => d.Items.Count == 0).Select(d => d.Recipe.Title).Distinct().ToList();
+            }
+            _ready = true;
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+    }
+
+    async Task Add()
+    {
+        var chosen = Chosen;
+        _busy = true;
+        _error = null;
+        try
+        {
+            await Api.AddToShoppingList(chosen.SelectMany(r => r.Items).ToList(), Choice.Owner?.Id);
+            _added = chosen.Count;
+        }
+        catch (ApiException e)
+        {
+            _error = e.Message;
+        }
+        _busy = false;
+    }
+}

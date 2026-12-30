@@ -1,18 +1,20 @@
 @inject WeekChoice Choice
 
-@* Switches between the person's own weeks and those they have been added to. Shows nothing when there are only their own. *@
+@* Switches between the person's own weeks and those they have been added to. The shopping list goes with the weeks. Shows nothing when there are only their own. *@
 @if (Choice.Owners.Count > 0)
 {
-    <div class="tags row" role="group" aria-label="Whose week">
-        <button type="button" class="tag" aria-pressed="@Pressed(null)" disabled="@Disabled" @onclick="() => Choose(null)">Your week</button>
+    <div class="tags row" role="group" aria-label="Whose @Thing">
+        <button type="button" class="tag" aria-pressed="@Pressed(null)" disabled="@Disabled" @onclick="() => Choose(null)">Your @Thing</button>
         @foreach (var owner in Choice.Owners)
         {
-            <button type="button" class="tag" @key="owner.Id" aria-pressed="@Pressed(owner)" disabled="@Disabled" @onclick="() => Choose(owner)">@Words.Whose(owner, Choice.Owners) week</button>
+            <button type="button" class="tag" @key="owner.Id" aria-pressed="@Pressed(owner)" disabled="@Disabled" @onclick="() => Choose(owner)">@Words.Whose(owner, Choice.Owners) @Thing</button>
         }
     </div>
 }
 
 @code {
+    /// <summary>What is chosen: a week, or a list.</summary>
+    [Parameter] public string Thing { get; set; } = "week";
     [Parameter] public bool Disabled { get; set; }
 
     /// <summary>Raised after another person's weeks were chosen.</summary>

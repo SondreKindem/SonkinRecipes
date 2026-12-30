@@ -108,6 +108,20 @@ public sealed class RecipeApi(HttpClient http)
         }
     }
 
+    /// <summary>Returns null when the server is too old to have shopping lists, or the owner no longer shares theirs.</summary>
+    /// <param name="owner">The id of someone who has added this person to their weeks. Null for the person's own list.</param>
+    public Task<ShoppingList?> GetShoppingList(string? owner = null) => ReadIfThere<ShoppingList>(ShoppingPath("", owner));
+
+    // Each of these gives back the whole list as it is afterwards.
+    public Task<ShoppingList> AddToShoppingList(List<ShoppingItem> items, string? owner = null) =>
+        Read<ShoppingList>(HttpMethod.Post, ShoppingPath("/items", owner), Json(items));
+    public Task<ShoppingList> TickShopping(List<string> ids, bool done, string? owner = null) =>
+        Read<ShoppingList>(HttpMethod.Post, ShoppingPath("/tick", owner), Json(new ShoppingTick(ids, done)));
+    public Task<ShoppingList> RemoveFromShoppingList(List<string> ids, string? owner = null) =>
+        Read<ShoppingList>(HttpMethod.Post, ShoppingPath("/remove", owner), Json(new ShoppingRemoval(ids)));
+
+    static string ShoppingPath(string what, string? owner) => $"api/shopping{what}" + (owner is null ? "" : $"?of={Uri.EscapeDataString(owner)}");
+
     public Task SaveSiteSettings(SiteSettings settings) => Send(HttpMethod.Put, "api/settings/site", Json(settings));
 
     public Task<SignInSettings> GetSignInSettings() => Read<SignInSettings>(HttpMethod.Get, "api/settings/sign-in");

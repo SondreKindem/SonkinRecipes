@@ -2,7 +2,7 @@
 
 A self-hosted home for your recipes. One household shares one collection, and a recipe can be anything from a full list of ingredients and steps to a single sentence.
 
-You can add, edit, read, search and tag recipes in the browser, and import them from websites, photos, screenshots and text. You can also put dishes together into menus and plan your weeks, alone or together. It needs a browser from the middle of 2025 or newer. There is an Android app that connects to your server.
+You can add, edit, read, search and tag recipes in the browser, and import them from websites, photos, screenshots and text. You can also put dishes together into menus and plan your weeks, alone or together. The ingredients of a recipe, a menu or a whole week can go on a shopping list, where you leave out what you already have. It needs a browser from the middle of 2025 or newer. There is an Android app that connects to your server.
 
 ![The recipe list on a computer, with each dish on a round plate](docs/screenshots/recipes.webp)
 
