@@ -87,6 +87,12 @@ Websites often bring some tags along. More are suggested from the words of the r
 
 Choose several tags above the recipes to see only the ones that have all of them. **More tags** shows every tag. Press a tag on a recipe to find others like it. The search box looks in tags too, also when you plan a week.
 
+## Choose metric or US units
+
+**Units** beside a recipe's ingredients shows the amounts in metric or US units, along with the oven temperatures in the steps. The browser or phone remembers the choice. To change only one ingredient, press its amount, for example to turn teaspoons into ml.
+
+The recipe is saved as it was written, so you can always go back. Amounts are rounded to what is practical in a kitchen, and what cannot be read for certain stays as it is. A cup counts as 240 ml, as in American recipes. Cups become ml, dl or l and never grams, because the weight depends on the food.
+
 ## Star your favourites
 
 Press the star on a recipe to mark it. Starred recipes come first in the list, in searches, and when you choose a dish for a week or menu. Your stars are your own, so nobody else's list changes.

@@ -2,6 +2,7 @@
 @inject RecipeApi Api
 @inject NavigationManager Navigation
 @inject RecipeFilter Filter
+@inject UnitChoice Units
 
 <PageTitle>@(_recipe?.Title ?? "Recipe")</PageTitle>
 @if (_missing)
@@ -90,7 +91,13 @@ else
                 @if (r.Ingredients is { } ingredients)
                 {
                     <section class="ings @(ingredients.Any(g => g.Items.Any(i => Show(i).Amount != "")) ? "" : "plain")">
-                        <h2>Ingredients</h2>
+                        <div class="heading">
+                            <h2>Ingredients</h2>
+                            @if (CanConvert)
+                            {
+                                @UnitsButton
+                            }
+                        </div>
                         @foreach (var group in ingredients)
                         {
                             @if (group.Name is not null)
@@ -101,7 +108,17 @@ else
                                 @foreach (var item in group.Items)
                                 {
                                     var (amount, name) = Show(item);
-                                    <li><b>@amount</b><span>@name</span></li>
+                                    <li>
+                                        @if (UnitConverter.Choices(item, Factor).Count > 0)
+                                        {
+                                            <b><button type="button" class="amount" aria-haspopup="dialog" aria-label="@amount, change unit" title="Change unit" @ref="_amountButtons[item]" @onclick="() => _converting = item">@amount</button></b>
+                                        }
+                                        else
+                                        {
+                                            <b>@amount</b>
+                                        }
+                                        <span>@name</span>
+                                    </li>
                                 }
                             </ul>
                         }
@@ -110,7 +127,13 @@ else
                 @if (r.Steps is { } steps)
                 {
                     <section class="how">
-                        <h2>Steps</h2>
+                        <div class="heading">
+                            <h2>Steps</h2>
+                            @if (CanConvert && r.Ingredients is null)
+                            {
+                                @UnitsButton
+                            }
+                        </div>
                         @foreach (var group in steps)
                         {
                             @if (group.Name is not null)
@@ -120,7 +143,7 @@ else
                             <ol class="steps" role="list" lang="@Language">
                                 @foreach (var item in group.Items)
                                 {
-                                    <li><div class="md">@MarkdownText.ToHtml(item.Text)</div></li>
+                                    <li><div class="md">@MarkdownText.ToHtml(UnitConverter.Temperatures(item.Text, Units.System))</div></li>
                                 }
                             </ol>
                         }
@@ -186,6 +209,28 @@ else
         }
     </Dialog>
 }
+@if (_choosingUnits)
+{
+    <Dialog Title="Units" Beside="_unitsButton" OnClose="() => _choosingUnits = false">
+        @foreach (var (system, label) in Systems)
+        {
+            <button type="button" class="btn" aria-pressed="@(Units.System == system ? "true" : "false")" @onclick="() => ChooseUnits(system)">@label</button>
+        }
+        @if (HasChoices)
+        {
+            <p class="sm">To change only one ingredient, press its amount.</p>
+        }
+    </Dialog>
+}
+@if (_converting is { } one)
+{
+    <Dialog Title="Change unit" Beside="_amountButtons[one]" OnClose="() => _converting = null">
+        @foreach (var (unit, text) in ChoicesFor(one))
+        {
+            <button type="button" class="btn" aria-pressed="@(text == Show(one).Amount ? "true" : "false")" @onclick="() => ConvertOne(one, unit)">@text</button>
+        }
+    </Dialog>
+}
 @if (_menus is not null)
 {
     <Dialog Title="Add to menu" OnClose="() => _menus = null">
@@ -216,7 +261,27 @@ else
     /// <summary>Whether this person has starred it. Null while that is not known.</summary>
     bool? _starred;
     bool _missing, _confirmDelete, _busy, _planning, _more;
-    ElementReference _moreButton;
+    ElementReference _moreButton, _unitsButton;
+
+    // Two lines can read the same, so each is told apart by which one it is.
+    readonly Dictionary<Ingredient, ElementReference> _amountButtons = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>The units chosen for single ingredients while this page is open. Empty means as written.</summary>
+    readonly Dictionary<Ingredient, string> _ownUnits = new(ReferenceEqualityComparer.Instance);
+    Ingredient? _converting;
+    bool _choosingUnits;
+
+    static readonly (UnitSystem System, string Label)[] Systems = [(UnitSystem.AsWritten, "As written"), (UnitSystem.Metric, "Metric"), (UnitSystem.Us, "US")];
+
+    RenderFragment UnitsButton => @<button type="button" class="txt" aria-haspopup="dialog" @ref="_unitsButton" @onclick="() => _choosingUnits = true">Units@(Units.System switch { UnitSystem.Metric => ": metric", UnitSystem.Us => ": US", _ => "" })</button>;
+
+    IEnumerable<Ingredient> AllIngredients => (_recipe?.Ingredients ?? []).SelectMany(g => g.Items);
+
+    bool HasChoices => AllIngredients.Any(i => UnitConverter.Choices(i, Factor).Count > 0);
+
+    bool CanConvert => AllIngredients.Any(UnitConverter.HasSystem) || (_recipe?.Steps ?? []).SelectMany(g => g.Items).Any(s => UnitConverter.HasTemperature(s.Text));
+
+    decimal Factor => _recipe?.Servings is { } original ? _servings / original : 1;
 
     bool CanScale => _recipe?.Ingredients?.SelectMany(g => g.Items).Any(i => i.Amount is not null) == true;
 
@@ -248,8 +313,11 @@ else
     protected override async Task OnParametersSetAsync()
     {
         if (_recipe?.Id == Id) return;
+        _ownUnits.Clear();
+        _amountButtons.Clear();
         try
         {
+            await Units.Load();
             var (id, starred) = (Id, Api.IsStarred(Id));
             _recipe = await Api.Get(id);
             _missing = _recipe is null;
@@ -266,10 +334,28 @@ else
     {
         var parts = IngredientParser.Split(item);
         if (parts.Amount == "") return ("", parts.Name);
-        var factor = _recipe!.Servings is { } original ? _servings / original : 1;
-        var amount = factor == 1 ? parts.Amount : IngredientParser.Scale(item, factor);
-        return ($"{amount} {parts.Unit}".Trim(), parts.Name);
+        var converted = _ownUnits.TryGetValue(item, out var unit)
+            ? unit == "" ? null : UnitConverter.ConvertTo(item, unit, Factor, Language)
+            : UnitConverter.Convert(item, Units.System, Factor, Language);
+        return (converted ?? AsWritten(item, parts), parts.Name);
     }
+
+    string AsWritten(Ingredient item, IngredientParts parts) =>
+        (Factor == 1 ? $"{parts.Amount} {parts.Unit}"
+            : $"{IngredientParser.Scale(item, Factor)} {IngredientParser.UnitFor(parts.Unit, (item.AmountMax ?? item.Amount ?? 1) * Factor, Language)}").Trim();
+
+    /// <summary>What is written comes first, and then the other units.</summary>
+    IEnumerable<(string Unit, string Text)> ChoicesFor(Ingredient item) =>
+        UnitConverter.Choices(item, Factor, Language).Prepend(("", AsWritten(item, IngredientParser.Split(item)))).DistinctBy(c => c.Item2);
+
+    async Task ChooseUnits(UnitSystem system)
+    {
+        _choosingUnits = false;
+        _ownUnits.Clear();
+        await Units.Choose(system);
+    }
+
+    void ConvertOne(Ingredient item, string unit) => (_ownUnits[item], _converting) = (unit, null);
 
     void CloseMore() => (_more, _confirmDelete) = (false, false);
 
