@@ -6,7 +6,7 @@
 {
     <Dialog Title="@($"{Words.Whose(owner, Choice.Owners)} weeks")" OnClose="OnClose">
         <ErrorNote Message="@_error" />
-        <p>@owner.Name has added you, so you can see and change all of these weeks.</p>
+        <p>@owner.Name has added you, so you can see and change all of these weeks, and the shopping list.</p>
         <button type="button" class="btn remove" disabled="@_busy" @onclick="() => Leave(owner)">Leave these weeks</button>
     </Dialog>
 }
@@ -20,7 +20,7 @@ else if (Choice.Sharing is { } sharing)
         }
         else
         {
-            <p>People you add can see and change all of your weeks. Nobody else can see them.</p>
+            <p>People you add can see and change all of your weeks and your shopping list. Nobody else can see them.</p>
             <ul class="pills">
                 @foreach (var person in sharing.People)
                 {

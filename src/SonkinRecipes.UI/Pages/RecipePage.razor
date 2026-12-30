@@ -123,6 +123,7 @@ else
                                 }
                             </ul>
                         }
+                        <button type="button" class="btn shopfor" @onclick="() => _shopping = true">Add to shopping list</button>
                     </section>
                 }
                 @if (r.Steps is { } steps)
@@ -193,6 +194,10 @@ else
 {
     <AddToWeek Entry="new() { RecipeId = Id, Servings = _servings == _recipe?.Servings || _recipe?.Servings is null ? null : _servings }" OnClose="() => _planning = false" />
 }
+@if (_shopping)
+{
+    <AddToShopping Dishes="[new(Id, _servings)]" OnClose="() => _shopping = false" />
+}
 @if (_more)
 {
     <Dialog Title="@(_confirmDelete ? "Delete it?" : "Change it")" Beside="_moreButton" OnClose="CloseMore">
@@ -261,7 +266,7 @@ else
 
     /// <summary>Whether this person has starred it. Null while that is not known.</summary>
     bool? _starred;
-    bool _missing, _confirmDelete, _busy, _planning, _more;
+    bool _missing, _confirmDelete, _busy, _planning, _shopping, _more;
     ElementReference _moreButton, _unitsButton;
 
     // Two lines can read the same, so each is told apart by which one it is.

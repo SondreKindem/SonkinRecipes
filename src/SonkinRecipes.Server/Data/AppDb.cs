@@ -9,6 +9,7 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<MenuRow> Menus => Set<MenuRow>();
     public DbSet<WeekRow> Weeks => Set<WeekRow>();
     public DbSet<WeekShareRow> WeekShares => Set<WeekShareRow>();
+    public DbSet<ShoppingListRow> ShoppingLists => Set<ShoppingListRow>();
     public DbSet<ImportRow> Imports => Set<ImportRow>();
     public DbSet<UserRow> Users => Set<UserRow>();
     public DbSet<PhoneRow> Phones => Set<PhoneRow>();
@@ -48,6 +49,11 @@ public sealed class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.HasKey(s => new { s.OwnerId, s.MemberId });
             e.HasOne<UserRow>().WithMany().HasForeignKey(s => s.OwnerId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<UserRow>().WithMany().HasForeignKey(s => s.MemberId).OnDelete(DeleteBehavior.Cascade);
+        });
+        model.Entity<ShoppingListRow>(e =>
+        {
+            e.HasKey(l => l.OwnerId);
+            e.HasOne<UserRow>().WithMany().HasForeignKey(l => l.OwnerId).OnDelete(DeleteBehavior.Cascade);
         });
         model.Entity<SettingRow>().HasKey(s => s.Key);
     }
@@ -89,7 +95,14 @@ public sealed class WeekRow
     public required string Json { get; set; }
 }
 
-/// <summary>Someone who can see and change all the weeks of another person.</summary>
+/// <summary>What one person has to buy, stored whole as JSON. Whoever can plan in their weeks can change it too.</summary>
+public sealed class ShoppingListRow
+{
+    public required string OwnerId { get; set; }
+    public required string Json { get; set; }
+}
+
+/// <summary>Someone who can see and change all the weeks and the shopping list of another person.</summary>
 public sealed class WeekShareRow
 {
     public required string OwnerId { get; set; }

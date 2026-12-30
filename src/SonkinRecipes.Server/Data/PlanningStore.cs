@@ -118,7 +118,7 @@ public sealed class PlanningStore(AppDb db, TimeProvider time)
         return new(others.Select(o => o.Person).ToList(), others.Where(o => owners.Contains(o.Id)).Select(o => o.Person).ToList());
     }
 
-    /// <summary>Lets someone see and change all of the owner's weeks. Returns false when there is nobody else with that id.</summary>
+    /// <summary>Lets someone see and change all of the owner's weeks and their shopping list. Returns false when there is nobody else with that id.</summary>
     public async Task<bool> Share(string ownerId, string memberId, CancellationToken cancel)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancel);
@@ -133,7 +133,8 @@ public sealed class PlanningStore(AppDb db, TimeProvider time)
     public Task StopSharing(string ownerId, string memberId, CancellationToken cancel) =>
         db.WeekShares.Where(s => s.OwnerId == ownerId && s.MemberId == memberId).ExecuteDeleteAsync(cancel);
 
-    async Task<bool> MayPlan(string personId, string ownerId, CancellationToken cancel) =>
+    /// <summary>Whether someone can use the weeks and the shopping list of the owner.</summary>
+    public async Task<bool> MayPlan(string personId, string ownerId, CancellationToken cancel) =>
         personId == ownerId || await db.WeekShares.AnyAsync(s => s.OwnerId == ownerId && s.MemberId == personId, cancel);
 
     /// <summary>

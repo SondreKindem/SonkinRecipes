@@ -59,6 +59,45 @@ public static partial class UnitConverter
         return (measure, i.Amount!.Value * measure.Size, (i.AmountMax ?? i.Amount.Value) * measure.Size);
     }
 
+    /// <summary>Whether the line goes on with another amount, so that the first one is not the whole truth.</summary>
+    public static bool HasSecondAmount(Ingredient i) => IngredientParser.Split(i) is { Amount: not "" } parts && MeasureOf(parts.Unit) is not null && SecondAmount().IsMatch(parts.Name);
+
+    /// <summary>
+    /// Adds up amounts of the same food. Volumes go together, weights go together, and so does everything counted in the same unit.
+    /// What cannot be added stays beside it, as in "200 g + 1 can".
+    /// </summary>
+    public static string Sum(IEnumerable<ShoppingItem> items, UnitSystem system) => string.Join(" + ", items
+        .Where(i => i.Amount is not null)
+        .GroupBy(i => MeasureOf(i.Unit ?? "") is { } measure ? (Measured: true, Kind: measure.Weight ? "weight" : "volume") : (Measured: false, Kind: CountedIn(i)))
+        .Select(g => g.Key.Measured ? SumMeasured(g.ToList(), system) : SumOf(g.ToList(), g.Key.Kind == "" ? "" : g.First().Unit!, false, false)));
+
+    /// <summary>"3 stk" is three of something, just like "3".</summary>
+    static string CountedIn(ShoppingItem i) => i.Unit is null || i.Unit.Equals("stk", StringComparison.OrdinalIgnoreCase) ? "" : IngredientParser.UnitFor(i.Unit, 1, i.Language).ToLowerInvariant();
+
+    static string SumMeasured(List<ShoppingItem> items, UnitSystem system)
+    {
+        var measures = items.Select(i => MeasureOf(i.Unit!)!).Distinct().ToList();
+        var to = system == UnitSystem.AsWritten ? measures.Select(m => m.System).FirstOrDefault(s => s is not null) : system;
+        if (measures is [var only] && (only.System is null || only.System == to)) return SumOf(items, items[0].Unit!, only.System == UnitSystem.Metric, only.Weight);
+
+        decimal min = items.Sum(i => i.Amount!.Value * MeasureOf(i.Unit!)!.Size), max = items.Sum(i => (i.AmountMax ?? i.Amount!.Value) * MeasureOf(i.Unit!)!.Size);
+        // Only spoons, of different sizes.
+        if (measures.All(m => m.System is null)) to = UnitSystem.Us;
+        var unit = Best(measures[0].Weight, to!.Value, min, max);
+        if (unit == "cup" && measures.All(m => m.System is null)) unit = "tbsp";
+        return Write(min, max, unit, items[0].Language);
+    }
+
+    /// <summary>For amounts that all have the same unit, which is kept.</summary>
+    static string SumOf(List<ShoppingItem> items, string unit, bool metric, bool weight)
+    {
+        decimal min = items.Sum(i => i.Amount!.Value), max = items.Sum(i => i.AmountMax ?? i.Amount!.Value);
+        string low = Number(min), high = Number(max);
+        return $"{(low == high ? low : $"{low}–{high}")} {IngredientParser.UnitFor(unit, max, items[0].Language)}".TrimEnd();
+
+        string Number(decimal value) => (metric ? null : Fraction(value, weight)) ?? Decimal(Math.Round(value, 2) is > 0 and var rounded ? rounded : Math.Round(value, 4));
+    }
+
     /// <summary>Whether choosing between metric and US would change anything in this line.</summary>
     public static bool HasSystem(Ingredient i) => Read(i)?.Measure.System is not null;
 

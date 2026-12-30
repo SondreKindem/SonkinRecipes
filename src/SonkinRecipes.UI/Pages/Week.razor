@@ -20,6 +20,10 @@
             <h1>@week.Name</h1>
             <p>@week.Dates</p>
         </div>
+        @if (week.Entries.Any(e => e.RecipeId is not null || e.MenuId is not null))
+        {
+            <button type="button" class="btn pri shopfor" disabled="@_busy" @onclick="Shop">Add to shopping list</button>
+        }
         <div class="row">
             @if (week.Start != WeekPlan.StartOf(Today))
             {
@@ -74,6 +78,10 @@
 @if (_sharing)
 {
     <ShareWeek OnClose="() => _sharing = false" OnLeave="Reload" />
+}
+else if (_shopping is { } dishes)
+{
+    <AddToShopping Dishes="dishes" FromWeek="true" OnClose="() => _shopping = null" />
 }
 else if (_picking is { } place)
 {
@@ -133,6 +141,7 @@ else if (_open is { } entry && _week is not null)
     Picking? _picking;
     PlannedMeal? _open;
     Moving? _moving;
+    IReadOnlyList<ShoppingDish>? _shopping;
     string? _error;
     bool _busy, _sharing, _asked;
 
@@ -288,6 +297,8 @@ else if (_open is { } entry && _week is not null)
         // Still open, but only if it is still there.
         if (_open is not null) _open = _week?.Entries.Contains(changed) == true ? changed : null;
     }
+
+    Task Shop() => Try(async () => _shopping = await _week!.ToShopFor(Api, Today));
 
     async Task Remove(PlannedMeal entry)
     {

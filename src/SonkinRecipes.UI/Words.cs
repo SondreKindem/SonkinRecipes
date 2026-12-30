@@ -34,5 +34,10 @@ public static class Words
     /// <summary>Such as "Kari's".</summary>
     public static string Whose(WeekPerson person, IEnumerable<WeekPerson> among) => $"{NameOf(person, among)}'s";
 
+    /// <summary>Why there is no shopping list to show.</summary>
+    /// <param name="owner">Whose list was asked for. Null for the person's own.</param>
+    public static string NoShoppingList(WeekPerson? owner) =>
+        owner is null ? "This server is too old for shopping lists. Update it to use them." : "This shopping list is no longer shared with you.";
+
     public static string Dishes(MenuSummary menu) => menu.Dishes.Count == 0 ? "No dishes yet" : string.Join(", ", menu.Dishes);
 }
