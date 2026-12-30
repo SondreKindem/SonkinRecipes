@@ -117,7 +117,8 @@ else
                                         {
                                             <b>@amount</b>
                                         }
-                                        <span>@name</span>
+                                        @* Blazor drops the space between the tags, and on a phone the two are one sentence. *@
+                                        @(" ")<span>@name</span>
                                     </li>
                                 }
                             </ul>
