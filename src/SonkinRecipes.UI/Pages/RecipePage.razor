@@ -90,7 +90,7 @@ else
             <div class="@(r.Ingredients is null || r.Steps is null ? "" : "two")">
                 @if (r.Ingredients is { } ingredients)
                 {
-                    <section class="ings @(ingredients.Any(g => g.Items.Any(i => Show(i).Amount != "")) ? "" : "plain")">
+                    <section class="ings">
                         <div class="heading">
                             <h2>Ingredients</h2>
                             @if (CanConvert)
@@ -117,7 +117,7 @@ else
                                         {
                                             <b>@amount</b>
                                         }
-                                        @* Blazor drops the space between the tags, and on a phone the two are one sentence. *@
+                                        @* Blazor drops the space between the tags, and the two are one sentence. *@
                                         @(" ")<span>@name</span>
                                     </li>
                                 }
