@@ -8,7 +8,7 @@
     <UseMaui>true</UseMaui>
     <SingleProject>true</SingleProject>
     <EnableDefaultCssItems>false</EnableDefaultCssItems>
-    <ApplicationTitle>Sonkin Recipes</ApplicationTitle>
+    <ApplicationTitle>Recipes</ApplicationTitle>
     <!-- Android sees an app with another id, or signed with another key, as a different app. -->
     <ApplicationId>io.github.sondrekindem.sonkinrecipes</ApplicationId>
     <!-- Releases get both of these from their version tag instead. -->
